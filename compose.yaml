@@ -40,7 +40,6 @@ services:
     environment:
       LAN_IP: ${LAN_IP:?Set LAN_IP in the .env file}
     ports:
-      - "38473:38473"
       - "38474:38474"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
