@@ -1,5 +1,6 @@
 {
     default_sni {$LAN_IP}
+    local_certs
 }
 
 :38473 {
@@ -16,7 +17,6 @@
     }
 }
 
-:38474 {
-    tls internal
+https://{$LAN_IP}:38474 {
     reverse_proxy gomoku:38473
 }
