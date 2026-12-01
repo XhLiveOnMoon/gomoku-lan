@@ -102,6 +102,7 @@ function rateAllowed(socketId, action, limit, windowMs) {
 io.on("connection", socket => {
   socket.on("room:create", (payload = {}, ack) => {
     try {
+      if (!rateAllowed(socket.id, "room:create", 3, 60_000)) throw new Error("创建房间过于频繁，请稍后再试");
       if (socketsToRooms.has(socket.id)) throw new Error("当前连接已经加入房间");
       if (!nicknameOk(payload.nickname)) throw new Error("昵称长度需为 1 至 20 个字符");
       const { room, player } = rooms.create(socket.id, payload.nickname.trim());
@@ -112,6 +113,7 @@ io.on("connection", socket => {
   });
   socket.on("room:join", (payload = {}, ack) => {
     try {
+      if (!rateAllowed(socket.id, "room:join", 10, 60_000)) throw new Error("加入房间尝试过于频繁，请稍后再试");
       if (socketsToRooms.has(socket.id)) throw new Error("当前连接已经加入房间");
       if (!nicknameOk(payload.nickname)) throw new Error("昵称长度需为 1 至 20 个字符");
       const { room, player } = rooms.join(payload.code, socket.id, payload.nickname.trim());
