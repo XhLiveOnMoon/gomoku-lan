@@ -123,6 +123,9 @@ function showRoom(data, playerId) {
   const localId = playerId || socket.id;
   me = data.players.find(p => p.id === localId) || data.players.find(p => p.id === me?.id) || null;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
+  const isAiRoom = data.mode === "ai";
+  $("roomCodeInfo").hidden = isAiRoom;
+  $("copy").hidden = isAiRoom;
   const aiRoomInfo = $("aiRoomInfo");
   aiRoomInfo.hidden = data.mode !== "ai";
   if (data.mode === "ai") {
