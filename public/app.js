@@ -1,8 +1,25 @@
 const socket = io();
 const $ = id => document.getElementById(id);
-let room = null, me = null;
-socket.on("connect", () => $("connection").textContent = "已连接");
-socket.on("disconnect", () => $("connection").textContent = "连接断开");
+let room = null, me = null, wasDisconnected = false;
+socket.on("connect", async () => {
+  $("connection").textContent = "已连接";
+  const code = localStorage.getItem("gomokuRoomCode");
+  const token = localStorage.getItem("gomokuReconnectToken");
+  if (code && token) {
+    if (wasDisconnected) $("messages").replaceChildren();
+    const result = await request("room:reconnect", { code, token });
+    if (result?.ok) {
+      showRoom(result.room, result.player.id);
+      $("proposal").textContent = wasDisconnected ? "已重新连接，棋局已恢复；历史聊天消息不予保留。" : "";
+    } else {
+      localStorage.removeItem("gomokuRoomCode");
+      localStorage.removeItem("gomokuReconnectToken");
+      if (wasDisconnected) notice(result?.error || "重连失败，请重新加入房间");
+    }
+  }
+  wasDisconnected = false;
+});
+socket.on("disconnect", () => { $("connection").textContent = "连接断开"; wasDisconnected = true; });
 function notice(text) { $("notice").textContent = text || ""; }
 function request(event, payload) { return new Promise(resolve => socket.emit(event, payload, resolve)); }
 function showRoom(data, playerId) {
@@ -39,8 +56,8 @@ socket.on("game:proposal-result", result => {
 socket.on("chat:message", m => addMessage(m.sender,m.text));
 socket.on("chat:voice", m => {const wrap=document.createElement("p");wrap.className="message";const b=document.createElement("b");b.textContent=m.sender+": ";const audio=document.createElement("audio");audio.controls=true;audio.src=URL.createObjectURL(new Blob([m.audio],{type:m.mime}));wrap.append(b,audio);$("messages").append(wrap);});
 function addMessage(sender,text){const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";p.append(b,document.createTextNode(text));$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;}
-$("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value});if(r?.ok)showRoom(r.room);else notice(r?.error);};
-$("join").onclick=async()=>{const r=await request("room:join",{code:$("roomCode").value,nickname:$("nickname").value});if(r?.ok)showRoom(r.room,r.player.id);else notice(r?.error);};
+$("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
+$("join").onclick=async()=>{const r=await request("room:join",{code:$("roomCode").value,nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("start").onclick=async()=>{const r=await request("game:start",{});if(!r?.ok)notice(r?.error);};
 $("copy").onclick=()=>navigator.clipboard?.writeText(room?.code||"");
 $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value;if(!text.trim())return;const r=await request("chat:message",{text});if(r?.ok)$("chatInput").value="";else notice(r?.error);};
