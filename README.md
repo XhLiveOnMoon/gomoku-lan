@@ -55,7 +55,9 @@ npm run dev
 
 后端默认监听 `0.0.0.0:38473`。每步时限默认 60 秒，可通过 `TURN_DURATION_MS`（毫秒）调整；房间默认 30 分钟无活动自动关闭，可通过 `ROOM_IDLE_TIMEOUT_MS`（毫秒）调整。`.env.example` 和 Compose 配置均提供默认值。本地开发可直接运行 `npm start`（默认端口 38473）；如需自定义环境变量，可复制 `.env.example` 为 `.env`，再通过 `set -a; . ./.env; set +a` 导入后运行 `npm start`。Docker Compose 使用 `compose.yaml` 中的端口设置。SQLite 数据保存在 `data/gomoku.sqlite`（Docker 使用命名卷 `gomoku-data`）；只保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。`/api/history` 与 `/api/stats` 提供只读数据接口。
 
-## 自动化测试覆盖\n\n测试使用独立临时 SQLite 数据库和系统动态分配的测试端口，避免污染开发数据或占用默认端口。集成测试覆盖房间创建/加入、聊天实时转发且重连不回放、非法落子拒绝、断线重连与凭证轮换、回合超时判负及棋局记录持久化、主动离开和房主移交、房间空闲自动清理。请在目标部署环境执行 `npm test`；也可在 GitHub 仓库的 Actions → tests → Run workflow 手动触发 CI。工作流配置本身不等于测试已通过，需以实际运行结果为准。\n\n## 隐私与数据处理约束
+## 自动化测试覆盖
+
+测试使用独立临时 SQLite 数据库和系统动态分配的测试端口，避免污染开发数据或占用默认端口。集成测试覆盖房间创建/加入、聊天实时转发且重连不回放、非法落子拒绝、断线重连与凭证轮换、回合超时判负及棋局记录持久化、观战者权限、主动离开与判负、房主移交、房间空闲自动清理和跨域连接拒绝。请在目标部署环境执行 `npm test`；也可在 GitHub 仓库的 Actions → tests → Run workflow 手动触发 CI。工作流配置本身不等于测试已通过，需以实际运行结果为准。\n\n## 隐私与数据处理约束
 
 - 文字、Emoji 和语音只在同一房间在线成员之间实时转发。
 - 不把聊天消息写入 SQLite、文件、LocalStorage 或 IndexedDB。
