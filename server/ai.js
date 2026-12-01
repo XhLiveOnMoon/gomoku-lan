@@ -30,11 +30,17 @@ function winningMoves(board,color){
 }
 export function analyzePosition(board){
   const black=bestThreat(board,"black"),white=bestThreat(board,"white");
-  if(black>=WEIGHTS.five)return {black:99.9,white:0.1,score:100};
-  if(white>=WEIGHTS.five)return {black:0.1,white:99.9,score:-100};
-  const advantage=Math.max(-8,Math.min(8,(black-white)/1_800_000));
+  // Keep heuristic estimates deliberately conservative: a four-in-a-row is a threat,
+  // not a near-certain win until the opponent's reply is considered.
+  const advantage=Math.max(-1.35,Math.min(1.35,(black-white)/14_000_000));
   const blackWin=100/(1+Math.exp(-advantage));
   return {black:Number(blackWin.toFixed(1)),white:Number((100-blackWin).toFixed(1)),score:Math.round(blackWin-(100-blackWin))};
+}
+export function smoothAnalysis(previous,next,alpha=0.35){
+  if(!previous)return next;
+  const black=Number((previous.black+(next.black-previous.black)*alpha).toFixed(1));
+  const white=Number((100-black).toFixed(1));
+  return {black,white,score:Math.round(black-white)};
 }
 export function chooseMove(board,color="white",difficulty="normal"){
   const opponent=color==="black"?"white":"black";

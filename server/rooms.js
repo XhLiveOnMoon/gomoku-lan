@@ -24,10 +24,13 @@ export class RoomStore {
     let code;
     do { code = makeCode(); } while (this.rooms.has(code));
     const mode = options.mode === "ai" ? "ai" : "pvp";
-    const room = { code, hostId: socketId, mode, difficulty: ["easy","normal","hard","expert"].includes(options.difficulty) ? options.difficulty : "normal", players: new Map(), game: createGame(), proposal: null, createdAt: Date.now() };
-    const player = { id: socketId, token: makeToken(), nickname, color: "black", connected: true };
+    const difficulty = ["easy","normal","hard","expert"].includes(options.difficulty) ? options.difficulty : "normal";
+    const playerColor = mode === "ai" && options.color === "white" ? "white" : "black";
+    const aiColor = mode === "ai" ? (playerColor === "black" ? "white" : "black") : null;
+    const room = { code, hostId: socketId, mode, difficulty, aiColor, players: new Map(), game: createGame(), proposal: null, createdAt: Date.now() };
+    const player = { id: socketId, token: makeToken(), nickname, color: playerColor, connected: true };
     room.players.set(socketId, player);
-    if (mode === "ai") room.players.set("ai:" + code, { id: "ai:" + code, token: "", nickname: "五子棋 AI", color: "white", connected: true, isAI: true });
+    if (mode === "ai") room.players.set("ai:" + code, { id: "ai:" + code, token: "", nickname: "五子棋 AI", color: aiColor, connected: true, isAI: true });
     this.rooms.set(code, room);
     this.touch(room);
     return { room, player };
@@ -145,6 +148,6 @@ export class RoomStore {
     return null;
   }
   snapshot(room) {
-    return { code: room.code, hostId: room.hostId, mode: room.mode || "pvp", difficulty: room.difficulty || "normal", players: [...room.players.values()].map(p => ({ id: p.id, nickname: p.nickname, color: p.color, connected: p.connected })), game: room.game, proposal: room.proposal ? { ...room.proposal, nickname: room.players.get(room.proposal.from)?.nickname || "玩家" } : null };
+    return { code: room.code, hostId: room.hostId, mode: room.mode || "pvp", difficulty: room.difficulty || "normal", aiColor: room.aiColor || null, players: [...room.players.values()].map(p => ({ id: p.id, nickname: p.nickname, color: p.color, connected: p.connected })), game: room.game, proposal: room.proposal ? { ...room.proposal, nickname: room.players.get(room.proposal.from)?.nickname || "玩家" } : null };
   }
 }

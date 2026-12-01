@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzePosition, chooseMove } from "../server/ai.js";
+import { analyzePosition, chooseMove, smoothAnalysis } from "../server/ai.js";
 
 const empty = () => Array.from({length:15},()=>Array(15).fill(null));
 
@@ -43,4 +43,19 @@ test("position evaluation is complementary and bounded",()=>{
   assert.ok(result.black>=0&&result.black<=100);
   assert.equal(Number((result.black+result.white).toFixed(1)),100);
   assert.equal(typeof result.score,"number");
+});
+
+
+test("win-rate calibration keeps a single four-in-a-row threat below 90 percent", () => {
+  const board = Array.from({ length: 15 }, () => Array(15).fill(null));
+  for (let x = 3; x < 7; x++) board[7][x] = "black";
+  const result = analyzePosition(board);
+  assert.ok(result.black < 90 && result.black > 50);
+  assert.equal(result.black + result.white, 100);
+});
+
+test("win-rate smoothing dampens a sudden estimate change", () => {
+  const result = smoothAnalysis({ black: 50, white: 50, score: 0 }, { black: 80, white: 20, score: 60 });
+  assert.equal(result.black, 60.5);
+  assert.equal(result.white, 39.5);
 });
