@@ -3,11 +3,6 @@ const $ = id => document.getElementById(id);
 const inviteParams = new URLSearchParams(window.location.search);
 let pendingInviteCode = (inviteParams.get("room") || "").trim().toUpperCase();
 if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(pendingInviteCode)) pendingInviteCode = "";
-if (pendingInviteCode) {
-  inviteParams.delete("room");
-  const cleanQuery = inviteParams.toString();
-  window.history.replaceState(null, "", window.location.pathname + (cleanQuery ? "?" + cleanQuery : "") + window.location.hash);
-}
 let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordingUiTimer = null, recordPointerHeld = false;
 const MAX_DANMAKU_ITEMS = 24;
@@ -487,6 +482,9 @@ $("inviteJoin").onclick=async()=>{
   $("inviteJoin").disabled=true;
   const result=await request("room:join",{code:pendingInviteCode,nickname});
   if(result?.ok){
+    const cleanUrl=new URL(window.location.href);
+    cleanUrl.searchParams.delete("room");
+    window.history.replaceState(null,"",cleanUrl.pathname+(cleanUrl.search?cleanUrl.search:"")+cleanUrl.hash);
     pendingInviteCode="";
     localStorage.setItem("gomokuRoomCode",result.room.code);
     localStorage.setItem("gomokuReconnectToken",result.token);
