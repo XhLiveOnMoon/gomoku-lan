@@ -161,6 +161,6 @@
    define the stone centers; outer line segments stop exactly at the edge
    intersections so the frame and the playable points share one geometry. */
 .board{padding:0}
-.board::after{inset:calc(100% / 30)}
+.board::after{inset:3.333333%}
 .board>.cell:nth-child(15n)::before{display:none}
 .board>.cell:nth-child(n+211)::after{display:none}
