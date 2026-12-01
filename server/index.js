@@ -222,13 +222,15 @@ io.on("connection", socket => {
     const code = socketsToRooms.get(socket.id);
     if (!code || !rooms.rooms.has(code)) return replyError(ack, new Error("请先加入房间"));
     if (!rateAllowed(socket.id, "voice", 2, 10000)) return replyError(ack, new Error("语音发送过于频繁，请稍后再试"));
-    if (!payload.audio || !["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"].includes(payload.mime)) return replyError(ack, new Error("不支持的语音格式"));
+    const mime = typeof payload.mime === "string" ? payload.mime.split(";")[0].trim().toLowerCase() : "";
+    if (!payload.audio || !["audio/webm", "audio/ogg", "audio/mp4"].includes(mime)) return replyError(ack, new Error("不支持的语音格式"));
+    if (payload.mime.length > 100) return replyError(ack, new Error("语音格式参数无效"));
     let data;
     try { data = Buffer.isBuffer(payload.audio) ? payload.audio : Buffer.from(payload.audio); }
     catch { return replyError(ack, new Error("语音数据格式无效")); }
     if (data.length < 1 || data.length > 2 * 1024 * 1024) return replyError(ack, new Error("语音大小需小于 2 MB"));
     const player = rooms.get(code).players.get(socket.id);
-    io.to(code).except(socket.id).emit("chat:voice", { sender: player.nickname, mime: payload.mime, audio: data, at: Date.now() });
+    io.to(code).except(socket.id).emit("chat:voice", { sender: player.nickname, mime: payload.mime.trim(), audio: data, at: Date.now() });
     ack?.({ ok: true });
   });
   socket.on("room:leave", (_payload, ack) => {
