@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { io as createClient } from "socket.io-client";
+import { createServer as createNetServer } from "node:net";
 
 function emitAck(socket, event, payload = {}) {
   return new Promise(resolve => socket.emit(event, payload, resolve));
@@ -15,6 +16,13 @@ async function waitForServer(url, child) {
   }
   throw new Error("游戏服务启动超时");
 }
+async function getFreePort() {
+  const server = createNetServer();
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
 function connect(url) {
   return new Promise((resolve, reject) => {
     const socket = createClient(url, { reconnection: false, timeout: 3000 });
@@ -24,7 +32,7 @@ function connect(url) {
 }
 
 test("Socket.IO room, authoritative moves and reconnect integration", async () => {
-  const port = 32000 + (process.pid % 10000);
+  const port = await getFreePort();
   const url = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ["server/index.js"], {
     cwd: process.cwd(),
