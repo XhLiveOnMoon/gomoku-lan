@@ -4,11 +4,15 @@ import { Server } from "socket.io";
 import { RoomStore } from "./rooms.js";
 import { placeStone, startGame } from "./game.js";
 import { requestAction, respondAction, resignGame } from "./game-actions.js";
+import { GameDatabase } from "./database.js";
 
 const app = express();
 app.disable("x-powered-by");
 app.use(express.static(new URL("../public", import.meta.url).pathname));
+const database = new GameDatabase();
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
+app.get("/api/history", (req, res) => res.json({ games: database.listGames(req.query.limit) }));
+app.get("/api/stats", (_req, res) => res.json(database.getStats()));
 const httpServer = createServer(app);
 const io = new Server(httpServer, { maxHttpBufferSize: 3 * 1024 * 1024, cors: { origin: false } });
 const rooms = new RoomStore({ maxRooms: Number(process.env.MAX_ROOMS || 50), maxMembers: Number(process.env.MAX_ROOM_MEMBERS || 12) });
@@ -27,11 +31,33 @@ function scheduleTurnTimeout(code, game) {
     room.game.winner = room.game.turn === "black" ? "white" : "black";
     room.game.deadlineAt = null;
     room.proposal = null;
+    persistCompletedGame(room);
     turnTimeouts.delete(code);
     io.to(code).emit("game:update", room.game);
   }, Math.max(0, expectedDeadline - Date.now()));
   timer.unref?.();
   turnTimeouts.set(code, timer);
+}
+function persistCompletedGame(room) {
+  const game = room.game;
+  if (game.status !== "finished" || game.saved) return;
+  const black = [...room.players.values()].find(player => player.color === "black");
+  const white = [...room.players.values()].find(player => player.color === "white");
+  if (!black || !white) return;
+  try {
+    database.saveGame({
+      roomCode: room.code,
+      blackPlayer: black.nickname,
+      whitePlayer: white.nickname,
+      winner: game.winner,
+      startedAt: game.startedAt || Date.now(),
+      endedAt: Date.now(),
+      moves: game.moves
+    });
+    game.saved = true;
+  } catch (error) {
+    console.error("Failed to persist match:", error.message);
+  }
 }
 const nicknameOk = value => typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 20;
 const replyError = (ack, error) => { if (typeof ack === "function") ack({ ok: false, error: error.message || "请求失败" }); };
@@ -96,6 +122,7 @@ io.on("connection", socket => {
       if (!player || player.color === "spectator") throw new Error("观战者不能落子");
       const result = placeStone(room.game, payload.x, payload.y, player.color);
       scheduleTurnTimeout(code, room.game);
+      persistCompletedGame(room);
       io.to(code).emit("game:update", result.game); ack?.({ ok: true, move: result.move });
     } catch (e) { replyError(ack, e); }
   });
@@ -114,6 +141,7 @@ io.on("connection", socket => {
       const room = rooms.get(code);
       const result = respondAction(room, socket.id, payload.accepted === true);
       scheduleTurnTimeout(code, room.game);
+      persistCompletedGame(room);
       io.to(code).emit("game:proposal-result", result);
       io.to(code).emit("game:update", room.game);
       ack?.({ ok: true, result });
@@ -125,6 +153,7 @@ io.on("connection", socket => {
       const room = rooms.get(code);
       const game = resignGame(room, socket.id);
       scheduleTurnTimeout(code, game);
+      persistCompletedGame(room);
       io.to(code).emit("game:update", game);
       ack?.({ ok: true });
     } catch (e) { replyError(ack, e); }
