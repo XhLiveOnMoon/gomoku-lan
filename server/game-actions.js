@@ -1,4 +1,4 @@
-import { createGame } from "./game.js";
+import { createGame, TURN_DURATION_MS } from "./game.js";
 
 export function requestAction(room, playerId, action) {
   const player = room.players.get(playerId);
@@ -30,7 +30,7 @@ export function respondAction(room, playerId, accepted) {
     room.game.turn = move.color;
     room.game.winner = null;
     room.game.status = "playing";
-    room.game.deadlineAt = Date.now() + 60_000;
+    room.game.deadlineAt = Date.now() + TURN_DURATION_MS;
   } else if (proposal.action === "draw") {
     room.game.winner = "draw";
     room.game.status = "finished";
