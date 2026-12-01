@@ -11,14 +11,25 @@ test("AI always returns an empty in-bounds candidate",()=>{
   assert.equal(board[move.y][move.x],null);
 });
 
-test("AI takes an immediate five-in-a-row win",()=>{
-  const board=empty();
-  for(let x=3;x<7;x++)board[7][x]="white";
-  const move=chooseMove(board,"white","expert");
-  assert.ok((move.x===2||move.x===7)&&move.y===7);
+test("every difficulty takes an immediate five-in-a-row win",()=>{
+  for(const level of ["easy","normal","hard","expert"]){
+    const board=empty();
+    for(let x=3;x<7;x++)board[7][x]="white";
+    const move=chooseMove(board,"white",level);
+    assert.ok((move.x===2||move.x===7)&&move.y===7,level);
+  }
 });
 
-test("AI blocks an opponent's immediate five-in-a-row threat",()=>{
+test("every difficulty blocks a single-ended immediate five-in-a-row threat",()=>{
+  for(const level of ["easy","normal","hard","expert"]){
+    const board=empty();
+    for(let x=0;x<4;x++)board[7][x]="black";
+    const move=chooseMove(board,"white",level);
+    assert.deepEqual(move,{x:4,y:7},level);
+  }
+});
+
+test("AI blocks an opponent's immediate five-in-a-row threat when both ends are open",()=>{
   const board=empty();
   for(let x=3;x<7;x++)board[7][x]="black";
   const move=chooseMove(board,"white","expert");

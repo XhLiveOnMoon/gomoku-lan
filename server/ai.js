@@ -23,6 +23,11 @@ function lineScore(board,x,y,color,dx,dy){
 }
 function pointScore(board,x,y,color){board[y][x]=color;let score=0;for(const [dx,dy] of DIRECTIONS)score+=lineScore(board,x,y,color,dx,dy);board[y][x]=null;return score;}
 function bestThreat(board,color){let best=0;for(const {x,y} of candidates(board))best=Math.max(best,pointScore(board,x,y,color));return best;}
+function winningMoves(board,color){
+  const wins=[];
+  for(const move of candidates(board))if(pointScore(board,move.x,move.y,color)>=WEIGHTS.five)wins.push(move);
+  return wins;
+}
 export function analyzePosition(board){
   const black=bestThreat(board,"black"),white=bestThreat(board,"white");
   if(black>=WEIGHTS.five)return {black:99.9,white:0.1,score:100};
@@ -32,7 +37,42 @@ export function analyzePosition(board){
   return {black:Number(blackWin.toFixed(1)),white:Number((100-blackWin).toFixed(1)),score:Math.round(blackWin-(100-blackWin))};
 }
 export function chooseMove(board,color="white",difficulty="normal"){
-  const levels={easy:5,normal:3,hard:2,expert:1},limit=levels[difficulty]||3,options=[];
-  for(const {x,y} of candidates(board)){const attack=pointScore(board,x,y,color),opponent=color==="black"?"white":"black",defense=pointScore(board,x,y,opponent);options.push({x,y,score:attack+defense*0.94+Math.random()*Math.max(1,attack*0.025)});}
-  options.sort((a,b)=>b.score-a.score);const pool=options.slice(0,Math.min(limit,options.length));const selected=pool[Math.floor(Math.random()*pool.length)]||{x:7,y:7};return {x:selected.x,y:selected.y};
+  const opponent=color==="black"?"white":"black";
+  const ownWins=winningMoves(board,color);
+  if(ownWins.length)return ownWins[Math.floor(Math.random()*ownWins.length)];
+
+  // Tactical safety is mandatory at every level: never ignore an immediate five-in-a-row threat.
+  const enemyWins=winningMoves(board,opponent);
+  if(enemyWins.length===1)return enemyWins[0];
+
+  const levels={easy:3,normal:5,hard:8,expert:12};
+  const lookahead=levels[difficulty]||5;
+  const ranked=[];
+  for(const {x,y} of candidates(board)){
+    board[y][x]=color;
+    const replies=winningMoves(board,opponent).length;
+    const attack=bestThreat(board,color);
+    const defense=bestThreat(board,opponent);
+    board[y][x]=null;
+    const centerBonus=(14-Math.abs(7-x)-Math.abs(7-y))*2;
+    const score=attack-defense*1.08-replies*WEIGHTS.five+centerBonus;
+    ranked.push({x,y,score});
+  }
+  ranked.sort((a,b)=>b.score-a.score);
+  const shortlist=ranked.slice(0,lookahead);
+  // A shallow reply check makes stronger levels less likely to walk into an obvious fork.
+  if(difficulty==="hard"||difficulty==="expert"){
+    for(const move of shortlist){
+      board[move.y][move.x]=color;
+      const opponentWins=winningMoves(board,opponent).length;
+      const opponentThreat=bestThreat(board,opponent);
+      board[move.y][move.x]=null;
+      move.score-=opponentWins*WEIGHTS.five*2+opponentThreat*0.35;
+    }
+    shortlist.sort((a,b)=>b.score-a.score);
+  }
+  const best=shortlist[0]?.score??-Infinity;
+  const choices=difficulty==="easy"?shortlist.filter(m=>m.score>=best-Math.max(100,best*0.12)):shortlist.slice(0,difficulty==="normal"?2:1);
+  const selected=choices[Math.floor(Math.random()*choices.length)]||ranked[0]||{x:7,y:7};
+  return {x:selected.x,y:selected.y};
 }
