@@ -115,6 +115,15 @@ socket.on("chat:voice", m => addVoiceMessage(m.sender, new Blob([m.audio], {type
 function appendChatMessage(element) {
   const container = $("messages");
   container.append(element);
+  while (container.querySelectorAll("audio").length > 10) {
+    const oldestVoice = container.querySelector(".message audio")?.parentElement;
+    if (!oldestVoice) break;
+    const audio = oldestVoice.querySelector("audio");
+    audio.pause();audio.removeAttribute("src");audio.load();
+    const url = oldestVoice.dataset.objectUrl;
+    if (url) { URL.revokeObjectURL(url); voiceObjectUrls.delete(url); }
+    oldestVoice.remove();
+  }
   while (container.children.length > 100) {
     const oldest = container.firstElementChild;
     const audio = oldest.querySelector("audio");
