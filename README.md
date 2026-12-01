@@ -17,7 +17,7 @@
 
 ## 一键部署（推荐）
 
-需要 Linux、Docker Engine、Docker Compose 插件和 OpenSSL。将仓库克隆到 LXC/Docker 主机：
+需要 Linux、Docker Engine 和 Docker Compose 插件。将仓库克隆到 LXC/Docker 主机：
 
 ```bash
 git clone https://github.com/XhLiveOnMoon/gomoku-lan.git
