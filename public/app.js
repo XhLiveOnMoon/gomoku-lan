@@ -123,9 +123,6 @@ function showRoom(data, playerId) {
   const localId = playerId || socket.id;
   me = data.players.find(p => p.id === localId) || data.players.find(p => p.id === me?.id) || null;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
-  const isAiGame = data.mode === "ai";
-  $("roomCodeInfo").hidden = isAiGame;
-  $("copy").hidden = isAiGame;
   const aiRoomInfo = $("aiRoomInfo");
   aiRoomInfo.hidden = data.mode !== "ai";
   if (data.mode === "ai") {
@@ -238,7 +235,7 @@ function renderGame(game) {
   }
   for(let y=0;y<15;y++) for(let x=0;x<15;x++) {
     const cell=document.createElement("button"); cell.className="cell"; cell.type="button"; cell.setAttribute("aria-label",`${x+1}列${y+1}行`);
-    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");if(winningSet.has(`${x},${y}`)){stone.classList.add("winning-stone");stone.style.setProperty("--win-delay",`${winning.findIndex(point=>point.x===x&&point.y===y)*110}ms`);cell.classList.add("winning-cell");}cell.append(stone);}
+    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");if(winningSet.has(`${x},${y}`)){stone.classList.add("winning-stone");cell.classList.add("winning-cell");}cell.append(stone);}
     cell.disabled=!me || me.color==="spectator" || game.status!=="playing" || color!==null || game.turn!==me.color;
     cell.addEventListener("click",async()=>{const r=await request("game:move",{x,y});if(!r?.ok) alert(r?.error||"落子失败");});
     board.append(cell);
