@@ -15,44 +15,65 @@
 - [ ] 管理后台、玩家头像/资料、音效
 - [ ] 浏览器自动化测试及真实手机/电脑双设备联机验收
 
-## 一键部署（推荐）
+## 部署
 
-需要 Linux、Docker Engine 和 Docker Compose 插件。将仓库克隆到 LXC/Docker 主机：
+需要 Linux、Docker Engine 和 Docker Compose 插件。
+
+### 首次部署（只需配置一次）
 
 ```bash
 git clone https://github.com/XhLiveOnMoon/gomoku-lan.git
 cd gomoku-lan
-bash scripts/setup-lan-https.sh
+cp .env.example .env
 ```
 
-脚本会自动检测当前主机的局域网 IPv4 地址、写入本地 `.env`、构建并启动容器、生成局域网 HTTPS 证书，并导出 iPhone 需要安装的 CA 根证书。默认端口：
+编辑 .env，将 LAN_IP 设置为运行 Docker Compose 的主机在局域网中的固定 IPv4 地址，例如：
+
+```dotenv
+LAN_IP=192.168.1.100
+```
+
+然后启动服务：
+
+```bash
+docker compose up -d --build
+```
+
+Caddy 会在后台运行 HTTPS 网关，并自动创建局域网 CA。CA 根证书和私钥保存在 Docker 命名卷 caddy-data 中；不需要运行部署脚本，也不需要把证书导出到宿主机。容器重建或主机重启后，只要保留该命名卷，CA 身份和签发能力就会保留。
+
+默认端口：
 
 | 协议 | 端口 | 用途 |
 |---|---:|---|
 | HTTP | 38473/TCP | 普通访问、下载根证书 |
 | HTTPS | 38474/TCP | 安全访问及浏览器麦克风 |
 
-脚本完成后，使用输出的地址访问：
+访问地址：
 
-- HTTP：`http://<局域网IP>:38473`
-- HTTPS：`https://<局域网IP>:38474`
-- 根证书下载：`http://<局域网IP>:38473/lan-root-ca.crt`
+- HTTP：http://<局域网IP>:38473
+- HTTPS：https://<局域网IP>:38474
+- 根证书下载：http://<局域网IP>:38473/lan-root-ca.crt
 
-### iPhone 首次信任证书（必须做一次）
+### iPhone 首次信任证书（每台设备只需做一次）
 
-局域网 CA 是自建 CA，不会自动被 iOS 信任。请在 iPhone Safari 打开根证书下载地址，安装描述文件；然后进入 **设置 → 通用 → 关于本机 → 证书信任设置**，对下载的 Caddy 根证书启用完全信任。之后再用 HTTPS 地址打开网页并允许麦克风权限。
+在 iPhone Safari 打开根证书下载地址，安装描述文件；然后进入 **设置 → 通用 → 关于本机 → 证书信任设置**，对下载的 Caddy 根证书启用完全信任。之后再用 HTTPS 地址打开网页并允许麦克风权限。
 
-如果 iPhone 不信任根证书，Safari 会显示证书不受信任，麦克风也无法正常使用。不要把根证书私钥分享给其他设备；项目只导出公开根证书，CA 私钥保存在 Caddy 专用 Docker 数据卷中。
+根证书是公开证书，可以下载；CA 私钥不会对外提供，只保存在 Caddy 的 Docker 命名卷中。
 
-### 地址变化或重新生成
+### 日常更新与重启
 
-如果 LXC 的局域网 IP 变化，重新运行：
+以后每次更新只需要：
 
 ```bash
-bash scripts/setup-lan-https.sh
+git pull
+docker compose up -d --build
 ```
 
-脚本会更新 HTTPS 站点使用的 IP 并重新签发/加载对应证书。若更换了 Caddy 数据卷或重置 CA，需要在 iPhone 删除旧根证书信任并重新安装新根证书。
+不需要重新运行初始化脚本，不需要重新导出或安装证书。Caddy 会随 Compose 自动启动并在后台管理 HTTPS。
+
+如果局域网 IP 变化，只需修改 .env 中的 LAN_IP，再执行 docker compose up -d。Caddy 会为新 IP 提供证书；CA 根证书不变，已信任该 CA 的设备通常不需要重新安装。
+
+**不要执行 docker compose down -v**，否则会删除包括 Caddy CA 私钥在内的命名卷；如果 CA 卷被删除或重置，设备需要重新安装并信任新的根证书。
 
 ## 日常维护
 
@@ -63,8 +84,6 @@ docker compose pull
 docker compose up -d --build
 docker compose down
 ```
-
-正常更新代码后，在项目目录执行 `git pull && docker compose up -d --build`。如果 IP 变化，先运行 HTTPS 部署脚本重新配置。不要将服务端端口直接暴露到公网；请只允许可信局域网访问 TCP 38473 和 38474。
 
 ## 本地开发与测试
 
@@ -97,7 +116,6 @@ npm run dev
 server/       Node.js + Socket.IO 服务端
 public/       浏览器端静态页面
 tests/        自动化测试
-scripts/      部署辅助脚本
 Caddyfile     HTTP/HTTPS 反向代理配置
 Dockerfile    容器构建
 compose.yaml  Compose 部署
