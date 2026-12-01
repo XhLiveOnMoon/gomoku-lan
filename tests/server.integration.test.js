@@ -55,8 +55,10 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal(soloRoom.ok, true);
     let soloReceivedEcho = false;
     solo.on("chat:voice", () => { soloReceivedEcho = true; });
-    const soloVoice = await emitAck(solo, "chat:voice", { mime: "audio/mp4", audio: Buffer.from([1, 2, 3, 4]) });
-    assert.equal(soloVoice.ok, true, "a voice message must be accepted in a one-person room");
+    const soloVoice = await emitAck(solo, "chat:voice", { mime: "audio/mp4;codecs=mp4a.40.2", audio: Buffer.from([1, 2, 3, 4]) });
+    assert.equal(soloVoice.ok, true, "codec-qualified iPhone audio/mp4 must be accepted in a one-person room");
+    const rejectedVideo = await emitAck(solo, "chat:voice", { mime: "video/mp4", audio: Buffer.from([1, 2, 3, 4]) });
+    assert.equal(rejectedVideo.ok, false, "video MIME types must not be accepted as voice messages");
     await delay(50);
     assert.equal(soloReceivedEcho, false, "the sender renders its own message locally; the server does not echo it");
     black = await connect(url);
