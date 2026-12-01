@@ -40,7 +40,7 @@ bash scripts/setup-lan-https.sh
 
 ### iPhone 首次信任证书（必须做一次）
 
-局域网 CA 是自建 CA，不会自动被 iOS 信任。请在 iPhone Safari 打开根证书下载地址，安装描述文件；然后进入 **设置 → 通用 → 关于本机 → 证书信任设置**，对「gomoku-lan LAN Root CA」启用完全信任。之后再用 HTTPS 地址打开网页并允许麦克风权限。
+局域网 CA 是自建 CA，不会自动被 iOS 信任。请在 iPhone Safari 打开根证书下载地址，安装描述文件；然后进入 **设置 → 通用 → 关于本机 → 证书信任设置**，对下载的 Caddy 根证书启用完全信任。之后再用 HTTPS 地址打开网页并允许麦克风权限。
 
 如果 iPhone 不信任根证书，Safari 会显示证书不受信任，麦克风也无法正常使用。不要把根证书私钥分享给其他设备；项目只导出公开根证书，CA 私钥保存在 Caddy 专用 Docker 数据卷中。
 
