@@ -72,7 +72,7 @@ function clearChatMessages() {
 function showRoom(data, playerId) {
   room = data; me = data.players.find(p => p.id === (playerId || socket.id)) || me;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
-  $("players").replaceChildren(...data.players.map(p => { const li=document.createElement("li"); li.textContent = p.nickname + " · " + ({black:"黑棋",white:"白棋",spectator:"观战"}[p.color] || "成员") + (p.id===data.hostId?" · 房主":""); return li; }));
+  $("players").replaceChildren(...data.players.map(p => { const li=document.createElement("li"); li.textContent = p.nickname + " · " + ({black:"黑棋",white:"白棋",spectator:"观战"}[p.color] || "成员") + (p.connected===false?" · 离线":" · 在线") + (p.id===data.hostId?" · 房主":""); return li; }));
   renderGame(data.game);
   if (data.proposal) {
     $("proposal").textContent = data.proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[data.proposal.action] || "操作") + "请求";
