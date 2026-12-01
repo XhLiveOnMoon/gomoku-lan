@@ -82,3 +82,65 @@
 @media(max-width:420px){.board-analysis-layout{gap:6px}.analysis-panel{padding:7px 9px}.winrate-chart{height:66px;max-height:66px}.player-card{padding:5px 4px}.player-avatar{width:32px;height:32px}}
 
 .analysis-note{margin-top:5px;text-align:center;color:#999;font-size:9px;line-height:1.35}
+
+
+/* Mobile board layout: player cards share one row above a full-width board. */
+@media (max-width: 800px) {
+  .board-arena {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    max-width: none;
+  }
+  .black-player {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .white-player {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .board-arena .player-card {
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    flex: initial;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 7px;
+    padding: 6px 8px;
+  }
+  .board-arena .player-avatar {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    font-size: 14px;
+  }
+  .board-arena .player-info {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .board-arena .player-info strong,
+  .board-arena .player-info small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .board-arena .board-wrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+    flex: initial;
+  }
+}
+@media (max-width: 420px) {
+  .board-arena { gap: 5px; }
+  .board-arena .player-card { min-height: 46px; padding: 5px 6px; gap: 5px; }
+  .board-arena .player-avatar { width: 30px; height: 30px; flex-basis: 30px; font-size: 12px; }
+  .board-arena .player-info strong { font-size: 12px; }
+  .board-arena .player-info small { font-size: 9px; }
+}
