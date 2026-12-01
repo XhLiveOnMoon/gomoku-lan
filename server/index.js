@@ -158,6 +158,7 @@ io.on("connection", socket => {
       socket.join(room.code); socketsToRooms.set(socket.id, room.code);
       ack?.({ ok: true, player: { id: player.id, color: player.color }, token: player.token, room: rooms.snapshot(room) });
       io.to(room.code).emit("room:update", rooms.snapshot(room));
+      if (room.mode === "ai" && room.aiColor === "black") scheduleAiMove(room);
     } catch (e) { replyError(ack, e); }
   });
   socket.on("room:join", (payload = {}, ack) => {
