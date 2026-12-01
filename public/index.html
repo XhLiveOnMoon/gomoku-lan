@@ -10,6 +10,7 @@
 <section id="lobby" class="panel lobby">
 <h2>进入对局</h2><label>昵称<input id="nickname" maxlength="20" placeholder="输入你的昵称" value="棋手"></label>
 <div class="actions"><button id="create">创建房间</button><div class="join"><input id="roomCode" maxlength="6" placeholder="房间码"><button id="join">加入</button></div></div><p id="notice" role="status"></p>
+<div class="history"><h2>最近对局</h2><p id="stats">正在加载统计…</p><ol id="historyList"></ol></div>
 </section>
 <section id="game" class="layout" hidden>
 <div class="panel board-panel"><div class="room-head"><div><span class="muted">房间码</span><strong id="code"></strong></div><button id="copy" class="secondary">复制房间码</button></div>
