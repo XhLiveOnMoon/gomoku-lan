@@ -181,3 +181,8 @@
   .stone.winning-stone { animation: none; transform: none; box-shadow: none; }
   .board.game-won .cell:not(.winning-cell) .stone { animation: none; opacity: 1; }
 }
+
+
+/* QR invite nickname confirmation */
+.invite-join-panel{margin:14px 0;padding:16px;border:1px solid var(--line,#ddd);border-radius:14px;background:rgba(255,255,255,.55)}
+.invite-join-panel p{margin:0 0 10px}.invite-join-panel strong{font-size:1.1em;letter-spacing:.12em}.invite-join-panel button{width:100%}
