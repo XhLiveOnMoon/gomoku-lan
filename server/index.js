@@ -14,7 +14,22 @@ app.get("/health", (_req, res) => res.json({ status: "ok" }));
 app.get("/api/history", (req, res) => res.json({ games: database.listGames(req.query.limit) }));
 app.get("/api/stats", (_req, res) => res.json(database.getStats()));
 const httpServer = createServer(app);
-const io = new Server(httpServer, { maxHttpBufferSize: 3 * 1024 * 1024, cors: { origin: false } });
+const io = new Server(httpServer, {
+  maxHttpBufferSize: 3 * 1024 * 1024,
+  cors: { origin: false },
+  allowRequest: (req, callback) => {
+    const origin = req.headers.origin;
+    if (!origin) return callback(null, true);
+    try {
+      const parsed = new URL(origin);
+      const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+      const expectedProtocol = forwardedProto || (req.socket.encrypted ? "https" : "http");
+      callback(null, parsed.host.toLowerCase() === String(req.headers.host || "").toLowerCase() && parsed.protocol === expectedProtocol + ":");
+    } catch {
+      callback(null, false);
+    }
+  }
+});
 const rooms = new RoomStore({
   maxRooms: Number(process.env.MAX_ROOMS || 50),
   maxMembers: Number(process.env.MAX_ROOM_MEMBERS || 12),
