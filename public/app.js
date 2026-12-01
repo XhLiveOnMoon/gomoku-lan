@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordPointerHeld = false;
 const voiceObjectUrls = new Set();
+let replayGame = null, replayIndex = 0, replayTimer = null;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   loadHistory();
@@ -211,6 +212,62 @@ setInterval(() => {
   $("countdown").classList.toggle("urgent", seconds <= 10);
 }, 250);
 
+
+function openReplay(game) {
+  stopReplay();
+  replayGame = game;
+  replayIndex = 0;
+  $("replayTitle").textContent = `棋谱回放：${game.blackPlayer} vs ${game.whitePlayer}`;
+  $("replayOverlay").hidden = false;
+  renderReplay();
+}
+function renderReplay() {
+  if (!replayGame) return;
+  const boardState = Array.from({length:15}, () => Array(15).fill(null));
+  for (const move of replayGame.moves.slice(0, replayIndex)) {
+    if (Number.isInteger(move.x) && Number.isInteger(move.y) && move.x >= 0 && move.y >= 0 && move.x < 15 && move.y < 15) boardState[move.y][move.x] = move.color;
+  }
+  const lastMove = replayIndex > 0 ? replayGame.moves[replayIndex - 1] : null;
+  const board = $("replayBoard");
+  board.replaceChildren();
+  for (let y=0;y<15;y++) for (let x=0;x<15;x++) {
+    const cell=document.createElement("button");
+    cell.type="button";cell.className="cell";cell.disabled=true;
+    const color=boardState[y][x];
+    if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");cell.append(stone);}
+    board.append(cell);
+  }
+  $("replayStep").textContent = `${replayIndex} / ${replayGame.moves.length} 手`;
+  $("prevMove").disabled = replayIndex === 0;
+  $("nextMove").disabled = replayIndex >= replayGame.moves.length;
+}
+function stopReplay() {
+  if (replayTimer) clearInterval(replayTimer);
+  replayTimer = null;
+  $("playReplay").textContent = "自动播放";
+}
+function closeReplay() {
+  stopReplay();
+  $("replayOverlay").hidden = true;
+  replayGame = null;
+}
+$("prevMove").onclick=()=>{stopReplay();replayIndex=Math.max(0,replayIndex-1);renderReplay();};
+$("nextMove").onclick=()=>{stopReplay();replayIndex=Math.min(replayGame?.moves.length||0,replayIndex+1);renderReplay();};
+$("playReplay").onclick=()=>{
+  if(replayTimer){stopReplay();return;}
+  if(!replayGame)return;
+  if(replayIndex>=replayGame.moves.length)replayIndex=0;
+  $("playReplay").textContent="暂停";
+  replayTimer=setInterval(()=>{
+    if(!replayGame||replayIndex>=replayGame.moves.length){stopReplay();return;}
+    replayIndex++;renderReplay();
+    if(replayIndex>=replayGame.moves.length)stopReplay();
+  },800);
+};
+$("closeReplay").onclick=closeReplay;
+$("replayOverlay").addEventListener("click",event=>{if(event.target===$("replayOverlay"))closeReplay();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("replayOverlay").hidden)closeReplay();});
+
 async function loadHistory() {
   try {
     const [historyResponse, statsResponse] = await Promise.all([fetch("/api/history?limit=10"), fetch("/api/stats")]);
@@ -235,6 +292,12 @@ async function loadHistory() {
       }
       details.append(title, moves);
       li.append(details);
+      const replayButton = document.createElement("button");
+      replayButton.type = "button";
+      replayButton.className = "secondary replay-button";
+      replayButton.textContent = "棋盘回放";
+      replayButton.addEventListener("click", () => openReplay(game));
+      li.append(replayButton);
       return li;
     }));
   } catch { $("stats").textContent = "对局统计暂时不可用"; }
