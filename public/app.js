@@ -58,7 +58,7 @@ function request(event, payload) {
     let settled = false;
     const finish = result => { if (settled) return; settled = true; clearTimeout(timer); resolve(result); };
     const timer = setTimeout(() => finish({ ok: false, error: "服务器响应超时" }), 8000);
-    socket.volatile.emit(event, payload, finish);
+    socket.emit(event, payload, finish);
   });
 }
 function clearChatMessages() {
@@ -151,14 +151,28 @@ function clearVoicePreview() {
 }
 async function sendPendingVoice() {
   if(!pendingVoiceBlob)return;
-  if(pendingVoiceBlob.size>2*1024*1024){notice("语音文件不能超过 2 MB");return;}
+  if(pendingVoiceBlob.size>2*1024*1024){$("recordStatus").textContent="发送失败：语音文件不能超过 2 MB";return;}
   const blob=pendingVoiceBlob,mime=pendingVoiceMime;
-  const result=await request("chat:voice",{mime,audio:await blob.arrayBuffer()});
-  if(result?.ok){addVoiceMessage("我",blob,mime);clearVoicePreview();$("recordStatus").textContent="语音已发送";}
-  else notice(result?.error||"语音发送失败");
+  const sendButton=$("sendVoice");
+  sendButton.disabled=true;
+  $("recordStatus").textContent="正在发送语音…";
+  try {
+    const result=await request("chat:voice",{mime,audio:await blob.arrayBuffer()});
+    if(result?.ok){
+      addVoiceMessage("我",blob,mime);
+      clearVoicePreview();
+      $("recordStatus").textContent="语音已发送";
+    } else {
+      $("recordStatus").textContent="发送失败："+(result?.error||"服务器未接受语音");
+    }
+  } catch(error) {
+    $("recordStatus").textContent="发送失败："+(error?.message||"请检查网络连接后重试");
+  } finally {
+    sendButton.disabled=false;
+  }
 }
 function prepareVoice(blob,mime) {
-  if(blob.size>2*1024*1024){notice("语音文件不能超过 2 MB");return;}
+  if(blob.size>2*1024*1024){$("recordStatus").textContent="录音过大：语音文件不能超过 2 MB";return;}
   clearVoicePreview();pendingVoiceBlob=blob;pendingVoiceMime=mime||"audio/webm";
   previewObjectUrl=URL.createObjectURL(blob);$("voicePreviewAudio").src=previewObjectUrl;
   $("voicePreview").hidden=false;$("recordStatus").textContent="录音完成，可试听后发送或取消。";
