@@ -1,6 +1,7 @@
 const socket = io();
 const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
+let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   const code = localStorage.getItem("gomokuRoomCode");
@@ -54,14 +55,70 @@ socket.on("game:proposal-result", result => {
   $("respondYes").hidden = $("respondNo").hidden = true;
 });
 socket.on("chat:message", m => addMessage(m.sender,m.text));
-socket.on("chat:voice", m => {const wrap=document.createElement("p");wrap.className="message";const b=document.createElement("b");b.textContent=m.sender+": ";const audio=document.createElement("audio");audio.controls=true;audio.src=URL.createObjectURL(new Blob([m.audio],{type:m.mime}));wrap.append(b,audio);$("messages").append(wrap);});
+socket.on("chat:voice", m => addVoiceMessage(m.sender, new Blob([m.audio], {type:m.mime}), m.mime));
 function addMessage(sender,text){const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";p.append(b,document.createTextNode(text));$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;}
+function addVoiceMessage(sender, blob, mime) {
+  const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";
+  const audio=document.createElement("audio");audio.controls=true;const url=URL.createObjectURL(blob);audio.src=url;
+  audio.addEventListener("ended",()=>URL.revokeObjectURL(url),{once:true});p.append(b,audio);$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;
+}
+function clearVoicePreview() {
+  if(previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+  previewObjectUrl=null;pendingVoiceBlob=null;pendingVoiceMime="";
+  $("voicePreview").hidden=true;$("voicePreviewAudio").removeAttribute("src");
+}
+async function sendPendingVoice() {
+  if(!pendingVoiceBlob)return;
+  if(pendingVoiceBlob.size>2*1024*1024){notice("语音文件不能超过 2 MB");return;}
+  const blob=pendingVoiceBlob,mime=pendingVoiceMime;
+  const result=await request("chat:voice",{mime,audio:await blob.arrayBuffer()});
+  if(result?.ok){addVoiceMessage("我",blob,mime);clearVoicePreview();$("recordStatus").textContent="语音已发送";}
+  else notice(result?.error||"语音发送失败");
+}
+function prepareVoice(blob,mime) {
+  if(blob.size>2*1024*1024){notice("语音文件不能超过 2 MB");return;}
+  clearVoicePreview();pendingVoiceBlob=blob;pendingVoiceMime=mime||"audio/webm";
+  previewObjectUrl=URL.createObjectURL(blob);$("voicePreviewAudio").src=previewObjectUrl;
+  $("voicePreview").hidden=false;$("recordStatus").textContent="录音完成，可试听后发送或取消。";
+}
+async function beginRecording() {
+  if(recorder?.state==="recording")return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){notice("当前浏览器不支持网页录音");return;}
+  if(!window.isSecureContext&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"){$("recordStatus").textContent="浏览器要求 HTTPS 才能使用麦克风，请配置局域网 HTTPS。";return;}
+  try {
+    recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const candidates=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"];
+    const mime=candidates.find(type=>MediaRecorder.isTypeSupported(type));
+    recorder=mime?new MediaRecorder(recordingStream,{mimeType:mime}):new MediaRecorder(recordingStream);
+    voiceChunks=[];recorder.ondataavailable=e=>{if(e.data?.size)voiceChunks.push(e.data);};
+    recorder.onstop=()=>{
+      const blob=new Blob(voiceChunks,{type:recorder.mimeType||mime||"audio/webm"});
+      recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;
+      if(blob.size)prepareVoice(blob,blob.type);
+      $("recordBtn").textContent="按住录音";
+    };
+    recorder.start(250);$("recordBtn").textContent="正在录音…松开发送预览";
+    $("recordStatus").textContent="正在录音，最长 60 秒。";
+    maxRecordTimer=setTimeout(stopRecording,60000);
+  } catch(error) {
+    recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;
+    $("recordStatus").textContent="无法访问麦克风："+(error.message||"请检查浏览器权限");
+  }
+}
+function stopRecording() {
+  if(maxRecordTimer){clearTimeout(maxRecordTimer);maxRecordTimer=null;}
+  if(recorder?.state==="recording"){recorder.stop();$("recordStatus").textContent="正在生成试听…";}
+}
 $("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("join").onclick=async()=>{const r=await request("room:join",{code:$("roomCode").value,nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("start").onclick=async()=>{const r=await request("game:start",{});if(!r?.ok)notice(r?.error);};
 $("copy").onclick=()=>navigator.clipboard?.writeText(room?.code||"");
 $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value;if(!text.trim())return;const r=await request("chat:message",{text});if(r?.ok)$("chatInput").value="";else notice(r?.error);};
-$("voiceInput").onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>2*1024*1024){notice("语音文件不能超过 2 MB");e.target.value="";return;}const audio=await file.arrayBuffer();const r=await request("chat:voice",{mime:file.type,audio});if(!r?.ok)notice(r?.error);e.target.value="";};
+$("voiceInput").onchange=e=>{const file=e.target.files[0];if(file)prepareVoice(file,file.type);e.target.value="";};
+$("recordBtn").addEventListener("pointerdown",e=>{e.preventDefault();beginRecording();});
+["pointerup","pointercancel","pointerleave"].forEach(event=>$("recordBtn").addEventListener(event,stopRecording));
+$("sendVoice").onclick=sendPendingVoice;
+$("cancelVoice").onclick=()=>{clearVoicePreview();$("recordStatus").textContent="已取消语音。";};
 
 async function askGameAction(action) { const r=await request("game:request",{action}); if(!r?.ok) notice(r?.error); }
 $("undo").onclick=()=>askGameAction("undo");
