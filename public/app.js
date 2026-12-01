@@ -22,23 +22,12 @@ socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   loadHistory();
   if (pendingInviteCode) {
-    const code = pendingInviteCode;
-    pendingInviteCode = "";
-    let nickname = $("nickname").value.trim() || "棋手";
-    let result = await request("room:join", { code, nickname });
-    if (!result?.ok && String(result?.error || "").includes("昵称已在房间内使用")) {
-      nickname = `${nickname}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      $("nickname").value = nickname;
-      result = await request("room:join", { code, nickname });
-    }
-    if (result?.ok) {
-      localStorage.setItem("gomokuRoomCode", result.room.code);
-      localStorage.setItem("gomokuReconnectToken", result.token);
-      showRoom(result.room, result.player.id);
-      notice("");
-    } else {
-      notice("扫码加入失败：" + (result?.error || "请确认房间仍然开放"));
-    }
+    $("lobby").querySelector("h2").textContent = "加入房间";
+    $("lobby").querySelector(".actions").hidden = true;
+    $("lobby").querySelector(".ai-options").hidden = true;
+    $("lobby").querySelector(".history").hidden = true;
+    $("inviteJoinPanel").hidden = false;
+    $("inviteRoomCode").textContent = pendingInviteCode;
     wasDisconnected = false;
     return;
   }
@@ -492,6 +481,22 @@ function stopRecording() {
 $("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value,mode:"pvp"});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("createAI").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value,mode:"ai",difficulty:$("aiDifficulty").value,color:$("aiColor").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("join").onclick=async()=>{const r=await request("room:join",{code:$("roomCode").value,nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
+$("inviteJoin").onclick=async()=>{
+  const nickname=$("nickname").value.trim();
+  if(!nickname){notice("请先输入昵称");$("nickname").focus();return;}
+  $("inviteJoin").disabled=true;
+  const result=await request("room:join",{code:pendingInviteCode,nickname});
+  if(result?.ok){
+    pendingInviteCode="";
+    localStorage.setItem("gomokuRoomCode",result.room.code);
+    localStorage.setItem("gomokuReconnectToken",result.token);
+    notice("");
+    showRoom(result.room,result.player.id);
+  }else{
+    notice(result?.error||"加入房间失败，请确认房间仍然开放");
+    $("inviteJoin").disabled=false;
+  }
+};
 $("start").onclick=async()=>{const r=await request("game:start",{});if(!r?.ok)notice(r?.error);};
 $("copy").onclick=()=>navigator.clipboard?.writeText(room?.code||"");
 $("leave").onclick=async()=>{
