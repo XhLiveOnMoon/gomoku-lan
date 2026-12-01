@@ -109,6 +109,8 @@ function showRoom(data, playerId) {
   room = data; me = data.players.find(p => p.id === (playerId || socket.id)) || me;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
   renderPlayers(data.players, data.game);
+  $("analysisPanel").hidden = data.mode !== "ai";
+  $("sidePanel").hidden = data.mode === "ai";
 
   renderGame(data.game);
   if (data.proposal) {
@@ -171,7 +173,7 @@ function showCelebration(game, winning) {
   }
 }
 function renderGame(game) {
-  $("turn").textContent = game.status === "finished" ? (game.winner==="draw" ? "双方和棋" : (game.winner==="black"?"黑棋":"白棋")+"获胜") : game.status==="playing" ? (game.turn==="black"?"黑棋":"白棋")+"回合" : "等待房主开始";
+  $("turn").textContent = room?.mode === "ai" && game.status === "playing" && game.turn === "white" ? "AI 正在思考…" : game.status === "finished" ? (game.winner==="draw" ? "双方和棋" : (game.winner==="black"?"黑棋":"白棋")+"获胜") : game.status==="playing" ? (game.turn==="black"?"黑棋":"白棋")+"回合" : "等待房主开始";
   $("undo").hidden = $("draw").hidden = $("resign").hidden = game.status !== "playing" || !me || me.color === "spectator";
   $("rematch").hidden = game.status !== "finished" || !me || me.color === "spectator";
   const board = $("board"); board.replaceChildren();
@@ -187,9 +189,10 @@ function renderGame(game) {
   }
   showCelebration(game, winning);
   renderPlayers(room?.players || [], game);
+  renderAnalysis(game);
 }
 socket.on("room:update", data => { if(room?.code===data.code) showRoom(data); });
-socket.on("game:update", game => { if(room){room.game=game;renderGame(game);$("start").hidden=!(game.status==="waiting" && me?.id===room.hostId);if(game.status==="finished")loadHistory();} });
+socket.on("game:update", game => { if(room){room.game=game;renderGame(game);$("start").hidden=!(game.status==="waiting" && me?.id===room.hostId);if(game.status==="finished" && room.mode !== "ai")loadHistory();} });
 socket.on("game:proposal", proposal => {
   $("proposal").textContent = proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[proposal.action] || "操作") + "请求";
   const canRespond = proposal.from !== socket.id;
@@ -416,7 +419,8 @@ function stopRecording() {
   if(recordingUiTimer){clearInterval(recordingUiTimer);recordingUiTimer=null;}
   if(recorder?.state==="recording"){recorder.stop();$("recordStatus").textContent="正在生成试听…";}
 }
-$("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
+$("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value,mode:"pvp"});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
+$("createAI").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value,mode:"ai",difficulty:$("aiDifficulty").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("join").onclick=async()=>{const r=await request("room:join",{code:$("roomCode").value,nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("start").onclick=async()=>{const r=await request("game:start",{});if(!r?.ok)notice(r?.error);};
 $("copy").onclick=()=>navigator.clipboard?.writeText(room?.code||"");
@@ -536,6 +540,22 @@ $("closeReplay").onclick=closeReplay;
 $("replayOverlay").addEventListener("click",event=>{if(event.target===$("replayOverlay"))closeReplay();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("replayOverlay").hidden)closeReplay();});
 
+function renderAnalysis(game) {
+  if (!room || room.mode !== "ai") return;
+  const analysis = game.analysis || {black:50,white:50,score:0};
+  $("blackWinrate").textContent = `${analysis.black}%`;
+  $("whiteWinrate").textContent = `${analysis.white}%`;
+  $("analysisScore").textContent = `局面分 ${analysis.score > 0 ? "+" : ""}${analysis.score}`;
+  const history = game.analysisHistory?.length ? game.analysisHistory : [{move:0,black:50,white:50}];
+  const points = history.slice(-60), left=24, right=252, top=8, bottom=94;
+  const xAt=i=>points.length===1?(left+right)/2:left+i/(points.length-1)*(right-left);
+  const yAt=v=>bottom-(Math.max(0,Math.min(100,v))/100)*(bottom-top);
+  const svg=$("winrateChart"); svg.replaceChildren();
+  const ns="http://www.w3.org/2000/svg";
+  for(const value of [0,50,100]){const y=yAt(value),line=document.createElementNS(ns,"line");line.setAttribute("x1",left);line.setAttribute("x2",right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-grid");svg.append(line);const label=document.createElementNS(ns,"text");label.setAttribute("x","1");label.setAttribute("y",String(y+3));label.setAttribute("class","chart-label");label.textContent=String(value);svg.append(label);}
+  for(const [key,cls] of [["black","chart-black"],["white","chart-white"]]){const poly=document.createElementNS(ns,"polyline");poly.setAttribute("points",points.map((p,i)=>`${xAt(i)},${yAt(p[key])}`).join(" "));poly.setAttribute("class",cls);svg.append(poly);}
+  const last=points[points.length-1];$("analysisFoot").textContent=`第 ${game.moves.length} 手 · ${last.black > 55 ? "黑棋占优" : last.white > 55 ? "白棋占优" : "双方均势"}`;
+}
 async function loadHistory() {
   try {
     const [historyResponse, statsResponse] = await Promise.all([fetch("/api/history?limit=10"), fetch("/api/stats")]);
