@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { RoomStore } from "./rooms.js";
 import { placeStone, startGame } from "./game.js";
+import { requestAction, respondAction, resignGame } from "./game-actions.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -65,6 +66,34 @@ io.on("connection", socket => {
       if (!player || player.color === "spectator") throw new Error("观战者不能落子");
       const result = placeStone(room.game, payload.x, payload.y, player.color);
       io.to(code).emit("game:update", result.game); ack?.({ ok: true, move: result.move });
+    } catch (e) { replyError(ack, e); }
+  });
+  socket.on("game:request", (payload = {}, ack) => {
+    try {
+      const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
+      const room = rooms.get(code);
+      const proposal = requestAction(room, socket.id, payload.action);
+      io.to(code).emit("game:proposal", proposal);
+      ack?.({ ok: true });
+    } catch (e) { replyError(ack, e); }
+  });
+  socket.on("game:respond", (payload = {}, ack) => {
+    try {
+      const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
+      const room = rooms.get(code);
+      const result = respondAction(room, socket.id, payload.accepted === true);
+      io.to(code).emit("game:proposal-result", result);
+      io.to(code).emit("game:update", room.game);
+      ack?.({ ok: true, result });
+    } catch (e) { replyError(ack, e); }
+  });
+  socket.on("game:resign", (_payload, ack) => {
+    try {
+      const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
+      const room = rooms.get(code);
+      const game = resignGame(room, socket.id);
+      io.to(code).emit("game:update", game);
+      ack?.({ ok: true });
     } catch (e) { replyError(ack, e); }
   });
   socket.on("chat:message", (payload = {}, ack) => {
