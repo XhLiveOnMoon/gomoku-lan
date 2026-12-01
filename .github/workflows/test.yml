@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   test:
-    timeout-minutes: 10
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -27,6 +27,35 @@ jobs:
       - run: npm install
       - name: Validate deployment configuration
         run: |
-          LAN_IP=192.0.2.10 docker compose config --quiet
-          docker run --rm -e LAN_IP=192.0.2.10 -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-      - run: npm test
+          LAN_IP=127.0.0.1 docker compose config --quiet
+          docker run --rm -e LAN_IP=127.0.0.1 -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Run application tests
+        run: npm test
+      - name: Start production Compose stack for HTTPS integration tests
+        env:
+          LAN_IP: 127.0.0.1
+        run: docker compose up -d --build
+      - name: Test HTTPS with the generated local CA
+        env:
+          LAN_IP: 127.0.0.1
+        run: |
+          set -eu
+          trap 'docker compose logs caddy; docker compose down -v' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:38473/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent --show-error http://127.0.0.1:38473/lan-root-ca.crt -o /tmp/gomoku-lan-root-ca.crt
+          echo "=== Runner curl ==="
+          curl --verbose --fail --show-error --cacert /tmp/gomoku-lan-root-ca.crt --max-time 10 https://127.0.0.1:38474/
+          echo "=== Runner OpenSSL ==="
+          printf '' | openssl s_client -connect 127.0.0.1:38474 -servername 127.0.0.1 -verify_return_error -CAfile /tmp/gomoku-lan-root-ca.crt
+          echo "=== Debian 12 curl (matching deployment family) ==="
+          docker run --rm --network host -v /tmp/gomoku-lan-root-ca.crt:/tmp/root.crt:ro debian:12-slim sh -ec '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends curl ca-certificates
+            curl --version
+            curl --verbose --fail --show-error --cacert /tmp/root.crt --max-time 10 https://127.0.0.1:38474/
+          '
