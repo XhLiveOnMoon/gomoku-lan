@@ -46,3 +46,12 @@ test("expired disconnected player is removed after grace period", async () => {
   await new Promise(resolve => setTimeout(resolve, 25));
   assert.equal(store.rooms.has(room.code), false);
 });
+
+test("idle room expires and notifies the configured callback", async () => {
+  let expiredCode = null;
+  const store = new RoomStore({ idleTimeoutMs: 15, onIdle: room => { expiredCode = room.code; } });
+  const { room } = store.create("idle-player", "Idle");
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(store.rooms.has(room.code), false);
+  assert.equal(expiredCode, room.code);
+});
