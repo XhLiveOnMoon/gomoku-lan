@@ -10,3 +10,11 @@
 .room-tools{display:flex;gap:8px;flex-wrap:wrap}
 
 .cell{background:transparent;color:inherit;padding:0;border-radius:0;min-width:0}.cell:disabled{opacity:1;cursor:default}.cell:focus-visible{outline:2px solid #a33;outline-offset:-2px;z-index:2}
+
+.replay-button{padding:6px 10px;font-size:12px;margin-top:6px}
+.replay-overlay{position:fixed;inset:0;z-index:30;background:#17140f99;display:grid;place-items:center;padding:12px}
+.replay-overlay[hidden]{display:none}
+.replay-dialog{width:min(100%,640px);max-height:96dvh;overflow:auto}
+.replay-board{width:min(100%,520px)}
+.replay-controls{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+#replayStep{font-variant-numeric:tabular-nums;font-size:13px;min-width:70px;text-align:center}
