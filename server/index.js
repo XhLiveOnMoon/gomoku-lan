@@ -58,6 +58,18 @@ function persistCompletedGame(room) {
     console.error("Failed to persist match:", error.message);
   }
 }
+function expireTurnIfDue(code, room) {
+  const game = room.game;
+  if (game.status !== "playing" || !game.deadlineAt || Date.now() < game.deadlineAt) return false;
+  game.status = "finished";
+  game.winner = game.turn === "black" ? "white" : "black";
+  game.deadlineAt = null;
+  room.proposal = null;
+  persistCompletedGame(room);
+  scheduleTurnTimeout(code, game);
+  io.to(code).emit("game:update", game);
+  return true;
+}
 const nicknameOk = value => typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 20;
 const replyError = (ack, error) => { if (typeof ack === "function") ack({ ok: false, error: error.message || "请求失败" }); };
 function rateAllowed(socketId, action, limit, windowMs) {
@@ -108,7 +120,7 @@ io.on("connection", socket => {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code);
       if (room.hostId !== socket.id) throw new Error("只有房主可以开始对局");
-      if (![...room.players.values()].some(p => p.color === "white")) throw new Error("需要两名玩家才能开始");
+      if (![...room.players.values()].some(p => p.color === "black" && p.connected) || ![...room.players.values()].some(p => p.color === "white" && p.connected)) throw new Error("需要两名在线玩家才能开始");
       startGame(room.game);
       room.matchPlayers = {
         black: [...room.players.values()].find(player => player.color === "black")?.nickname,
@@ -122,6 +134,7 @@ io.on("connection", socket => {
     try {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code); const player = room.players.get(socket.id);
+      if (expireTurnIfDue(code, room)) throw new Error("当前回合已超时，对局结束");
       if (!player || player.color === "spectator") throw new Error("观战者不能落子");
       const result = placeStone(room.game, payload.x, payload.y, player.color);
       scheduleTurnTimeout(code, room.game);
@@ -133,6 +146,7 @@ io.on("connection", socket => {
     try {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code);
+      if (expireTurnIfDue(code, room)) throw new Error("当前回合已超时，对局结束");
       const proposal = requestAction(room, socket.id, payload.action);
       io.to(code).emit("game:proposal", proposal);
       ack?.({ ok: true });
@@ -142,6 +156,7 @@ io.on("connection", socket => {
     try {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code);
+      if (expireTurnIfDue(code, room)) throw new Error("当前回合已超时，对局结束");
       const result = respondAction(room, socket.id, payload.accepted === true);
       scheduleTurnTimeout(code, room.game);
       persistCompletedGame(room);
@@ -154,6 +169,7 @@ io.on("connection", socket => {
     try {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code);
+      if (expireTurnIfDue(code, room)) throw new Error("当前回合已超时，对局结束");
       const game = resignGame(room, socket.id);
       scheduleTurnTimeout(code, game);
       persistCompletedGame(room);
