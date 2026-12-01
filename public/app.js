@@ -2,7 +2,13 @@ const socket = io();
 const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordingUiTimer = null, recordPointerHeld = false;
-const voiceObjectUrls = new Set();
+const MAX_DANMAKU_ITEMS = 24;
+const DANMAKU_LIFETIME_MS = 9000;
+const MAX_VOICE_MESSAGES = 8;
+const MAX_VOICE_BYTES = 8 * 1024 * 1024;
+const MAX_VOICE_ITEM_BYTES = 2 * 1024 * 1024;
+const voiceMessages = new Map();
+let voiceBytes = 0, voiceSequence = 0, activeVoiceId = null, danmakuEnabled = true;
 let replayGame = null, replayIndex = 0, replayTimer = null;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
@@ -61,15 +67,43 @@ function request(event, payload) {
     socket.emit(event, payload, finish);
   });
 }
-function clearChatMessages() {
-  for (const audio of $("messages").querySelectorAll("audio")) {
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
+function releaseVoiceSource(item) {
+  if (!item?.audio) return;
+  item.audio.pause();
+  item.audio.removeAttribute("src");
+  item.audio.load();
+  if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+  item.objectUrl = null;
+  if (activeVoiceId === item.id) activeVoiceId = null;
+  if (item.playButton) item.playButton.textContent = item.played ? "重播" : "播放";
+}
+function removeVoiceMessage(id) {
+  const item = voiceMessages.get(id);
+  if (!item) return;
+  releaseVoiceSource(item);
+  voiceBytes = Math.max(0, voiceBytes - item.size);
+  item.element.remove();
+  voiceMessages.delete(id);
+}
+function updateVoiceCount() {
+  const unread = [...voiceMessages.values()].filter(item => !item.played).length;
+  $("voiceCount").textContent = unread ? `${unread} 条未听` : `${voiceMessages.size} 条语音`;
+  $("clearVoiceMessages").disabled = voiceMessages.size === 0;
+  if (!voiceMessages.size) {
+    const empty = document.createElement("p");
+    empty.className = "empty-voice";
+    empty.textContent = "收到的语音会保留在这里，点击播放。";
+    $("voiceMessages").replaceChildren(empty);
   }
-  for (const url of voiceObjectUrls) URL.revokeObjectURL(url);
-  voiceObjectUrls.clear();
-  $("messages").replaceChildren();
+}
+function clearVoiceMessages() {
+  for (const id of [...voiceMessages.keys()]) removeVoiceMessage(id);
+  voiceBytes = 0;
+  updateVoiceCount();
+}
+function clearChatMessages() {
+  $("danmakuStage").replaceChildren();
+  clearVoiceMessages();
 }
 function showRoom(data, playerId) {
   room = data; me = data.players.find(p => p.id === (playerId || socket.id)) || me;
@@ -111,37 +145,125 @@ socket.on("game:proposal-result", result => {
   $("proposal").textContent = result.cancelled ? "发起请求的玩家已离开，请求取消。" : result.accepted ? "对方已同意请求" : "请求已被拒绝";
   $("respondYes").hidden = $("respondNo").hidden = true;
 });
-socket.on("chat:message", m => addMessage(m.sender,m.text));
+socket.on("chat:message", m => addDanmaku(m.sender,m.text));
 socket.on("chat:voice", m => addVoiceMessage(m.sender, new Blob([m.audio], {type:m.mime}), m.mime));
-function appendChatMessage(element) {
-  const container = $("messages");
-  container.append(element);
-  while (container.querySelectorAll("audio").length > 10) {
-    const oldestVoice = container.querySelector(".message audio")?.parentElement;
-    if (!oldestVoice) break;
-    const audio = oldestVoice.querySelector("audio");
-    audio.pause();audio.removeAttribute("src");audio.load();
-    const url = oldestVoice.dataset.objectUrl;
-    if (url) { URL.revokeObjectURL(url); voiceObjectUrls.delete(url); }
-    oldestVoice.remove();
-  }
-  while (container.children.length > 100) {
-    const oldest = container.firstElementChild;
-    const audio = oldest.querySelector("audio");
-    if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
-    const url = oldest.dataset.objectUrl;
-    if (url) { URL.revokeObjectURL(url); voiceObjectUrls.delete(url); }
-    oldest.remove();
-  }
-  container.scrollTop = container.scrollHeight;
+function addDanmaku(sender, text) {
+  if (!danmakuEnabled) return;
+  const stage = $("danmakuStage");
+  while (stage.children.length >= MAX_DANMAKU_ITEMS) stage.firstElementChild.remove();
+  const item = document.createElement("div");
+  const lane = voiceSequence++ % 3;
+  item.className = "danmaku-item lane-" + lane;
+  const name = document.createElement("b");
+  name.textContent = sender;
+  const content = document.createElement("span");
+  content.textContent = String(text).slice(0, 500);
+  item.append(name, content);
+  stage.append(item);
+  const remove = () => item.remove();
+  item.addEventListener("animationend", remove, {once:true});
+  setTimeout(remove, DANMAKU_LIFETIME_MS + 500);
 }
-function addMessage(sender,text){const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";p.append(b,document.createTextNode(text));appendChatMessage(p);}
+function setVoicePlayed(item) {
+  if (!item.played) {
+    item.played = true;
+    item.element.classList.add("played");
+    updateVoiceCount();
+  }
+}
+async function playVoiceMessage(item) {
+  if (!item || !voiceMessages.has(item.id)) return;
+  if (activeVoiceId && activeVoiceId !== item.id) {
+    const previous = voiceMessages.get(activeVoiceId);
+    if (previous) releaseVoiceSource(previous);
+  }
+  if (item.audio && item.audio.src && !item.audio.paused) {
+    item.audio.pause();
+    return;
+  }
+  if (!item.objectUrl) {
+    item.objectUrl = URL.createObjectURL(item.blob);
+    item.audio.src = item.objectUrl;
+  }
+  activeVoiceId = item.id;
+  try {
+    await item.audio.play();
+    setVoicePlayed(item);
+  } catch {
+    releaseVoiceSource(item);
+    item.status.textContent = "播放失败，请重试";
+  }
+}
 function addVoiceMessage(sender, blob, mime) {
-  const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";
-  const audio=document.createElement("audio");audio.controls=true;const url=URL.createObjectURL(blob);audio.src=url;
-  const duration=document.createElement("small");duration.textContent="语音消息";
-  audio.addEventListener("loadedmetadata",()=>{if(Number.isFinite(audio.duration))duration.textContent=`语音 · ${Math.ceil(audio.duration)} 秒`;},{once:true});
-  voiceObjectUrls.add(url);p.dataset.objectUrl=url;const release=()=>{URL.revokeObjectURL(url);voiceObjectUrls.delete(url);delete p.dataset.objectUrl;};audio.addEventListener("ended",release,{once:true});audio.addEventListener("error",release,{once:true});p.append(b,duration,audio);appendChatMessage(p);
+  if (!blob?.size || blob.size > MAX_VOICE_ITEM_BYTES) {
+    $("recordStatus").textContent = "语音消息超过 2 MB 限制，未加入列表。";
+    return;
+  }
+  let evicted = false;
+  while (voiceMessages.size >= MAX_VOICE_MESSAGES || voiceBytes + blob.size > MAX_VOICE_BYTES) {
+    const oldestId = voiceMessages.keys().next().value;
+    if (oldestId === undefined) break;
+    removeVoiceMessage(oldestId);
+    evicted = true;
+  }
+  const id = ++voiceSequence;
+  const card = document.createElement("article");
+  card.className = "voice-card";
+  const top = document.createElement("div");
+  top.className = "voice-card-top";
+  const name = document.createElement("strong");
+  name.textContent = sender;
+  const badge = document.createElement("span");
+  badge.className = "voice-unplayed";
+  badge.textContent = "未播放";
+  top.append(name, badge);
+
+  const controls = document.createElement("div");
+  controls.className = "voice-card-controls";
+  const play = document.createElement("button");
+  play.type = "button";
+  play.className = "voice-play";
+  play.textContent = "播放";
+  const waveform = document.createElement("div");
+  waveform.className = "voice-waveform";
+  waveform.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 22; i++) {
+    const bar = document.createElement("i");
+    bar.style.setProperty("--bar", String(7 + ((i * 13 + id * 7) % 19)));
+    waveform.append(bar);
+  }
+  const duration = document.createElement("small");
+  duration.textContent = "语音消息";
+  controls.append(play, waveform, duration);
+  const status = document.createElement("small");
+  status.className = "voice-card-status";
+  status.textContent = "点击播放；语音仅暂存在本设备内存";
+  const audio = document.createElement("audio");
+  audio.preload = "none";
+  audio.hidden = true;
+  const item = {id, sender, blob, mime, size:blob.size, played:false, element:card, audio, playButton:play, status, objectUrl:null};
+  play.addEventListener("click", () => playVoiceMessage(item));
+  audio.addEventListener("play", () => { play.textContent = "暂停"; status.textContent = "正在播放"; setVoicePlayed(item); });
+  audio.addEventListener("pause", () => { if (voiceMessages.has(id) && !audio.ended) { play.textContent = "继续"; status.textContent = "已暂停"; } });
+  audio.addEventListener("ended", () => {
+    play.textContent = "重播";
+    status.textContent = "播放完毕";
+    releaseVoiceSource(item);
+  });
+  audio.addEventListener("error", () => {
+    releaseVoiceSource(item);
+    status.textContent = "音频无法播放，请检查格式";
+  });
+  audio.addEventListener("loadedmetadata", () => {
+    if (Number.isFinite(audio.duration)) duration.textContent = `${Math.ceil(audio.duration)} 秒`;
+  }, {once:true});
+  card.append(top, controls, status, audio);
+  if (!voiceMessages.size) $("voiceMessages").replaceChildren();
+  $("voiceMessages").append(card);
+  voiceMessages.set(id, item);
+  voiceBytes += blob.size;
+  updateVoiceCount();
+  if (evicted) $("recordStatus").textContent = "语音缓存达到容量上限，已自动移除最早的语音消息。";
 }
 function clearVoicePreview() {
   const previewAudio=$("voicePreviewAudio");previewAudio.pause();previewAudio.removeAttribute("src");previewAudio.load();
@@ -268,6 +390,16 @@ recordButton.addEventListener("pointerup", finishRecordingPress);
 recordButton.addEventListener("pointercancel", finishRecordingPress);
 $("sendVoice").onclick=sendPendingVoice;
 $("cancelVoice").onclick=()=>{clearVoicePreview();$("recordStatus").textContent="已取消语音。";};
+$("danmakuToggle").onclick=()=>{
+  danmakuEnabled=!danmakuEnabled;
+  $("danmakuToggle").textContent=danmakuEnabled?"隐藏弹幕":"显示弹幕";
+  $("danmakuStage").classList.toggle("danmaku-hidden",!danmakuEnabled);
+  if(!danmakuEnabled)$("danmakuStage").replaceChildren();
+};
+$("clearVoiceMessages").onclick=()=>{
+  clearVoiceMessages();
+  $("recordStatus").textContent="语音列表已清空。";
+};
 
 async function askGameAction(action) { const r=await request("game:request",{action}); if(!r?.ok) notice(r?.error); }
 $("undo").onclick=()=>askGameAction("undo");
