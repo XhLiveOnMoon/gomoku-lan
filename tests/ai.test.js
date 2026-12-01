@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzePosition, chooseMove, playAiMove, smoothAnalysis } from "../server/ai.js";
-import { createGame, startGame } from "../server/game.js";
+import { createGame, placeStone, startGame } from "../server/game.js";
 
 const empty = () => Array.from({length:15},()=>Array(15).fill(null));
 
@@ -65,6 +65,7 @@ test("AI first move is committed with its configured color", () => {
   for (const color of ["black", "white"]) {
     const game = createGame();
     startGame(game);
+    if (color === "white") placeStone(game, 7, 7, "black");
     const result = playAiMove(game, color, "normal");
     assert.equal(result.move.color, color);
     assert.equal(game.board[result.move.y][result.move.x], color);
