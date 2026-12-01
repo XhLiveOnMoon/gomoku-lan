@@ -188,6 +188,6 @@ io.on("connection", socket => {
   });
 });
 
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 38473);
 const host = process.env.HOST || "0.0.0.0";
 httpServer.listen(port, host, () => console.log(`gomoku-lan listening on ${host}:${port}`));
