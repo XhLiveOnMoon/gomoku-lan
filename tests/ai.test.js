@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzePosition, chooseMove, smoothAnalysis } from "../server/ai.js";
+import { analyzePosition, chooseMove, playAiMove, smoothAnalysis } from "../server/ai.js";
+import { createGame, placeStone, startGame } from "../server/game.js";
 
 const empty = () => Array.from({length:15},()=>Array(15).fill(null));
 
@@ -58,4 +59,17 @@ test("win-rate smoothing dampens a sudden estimate change", () => {
   const result = smoothAnalysis({ black: 50, white: 50, score: 0 }, { black: 80, white: 20, score: 60 });
   assert.equal(result.black, 60.5);
   assert.equal(result.white, 39.5);
+});
+
+test("AI first move is committed with its configured color", () => {
+  for (const color of ["black", "white"]) {
+    const game = createGame();
+    startGame(game);
+    if (color === "white") placeStone(game, 7, 7, "black");
+    const result = playAiMove(game, color, "normal");
+    assert.equal(result.move.color, color);
+    assert.equal(game.board[result.move.y][result.move.x], color);
+    assert.equal(game.turn, color === "black" ? "white" : "black");
+    assert.equal(game.moves.length, 1);
+  }
 });

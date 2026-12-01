@@ -1,3 +1,4 @@
+import { placeStone } from "./game.js";
 const SIZE = 15;
 const DIRECTIONS = [[1,0],[0,1],[1,1],[1,-1]];
 const WEIGHTS = { five: 1_000_000_000, openFour: 12_000_000, four: 1_500_000, openThree: 180_000, three: 22_000, openTwo: 3_000, two: 400, one: 30 };
@@ -81,4 +82,9 @@ export function chooseMove(board,color="white",difficulty="normal"){
   const choices=difficulty==="easy"?shortlist.filter(m=>m.score>=best-Math.max(100,best*0.12)):shortlist.slice(0,difficulty==="normal"?2:1);
   const selected=choices[Math.floor(Math.random()*choices.length)]||ranked[0]||{x:7,y:7};
   return {x:selected.x,y:selected.y};
+}
+
+export function playAiMove(game, color, difficulty) {
+  const move = chooseMove(game.board, color, difficulty);
+  return placeStone(game, move.x, move.y, color);
 }
