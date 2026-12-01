@@ -45,6 +45,11 @@ function request(event, payload) {
   });
 }
 function clearChatMessages() {
+  for (const audio of $("messages").querySelectorAll("audio")) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }
   for (const url of voiceObjectUrls) URL.revokeObjectURL(url);
   voiceObjectUrls.clear();
   $("messages").replaceChildren();
