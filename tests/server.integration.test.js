@@ -68,6 +68,18 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     const joined = await emitAck(white, "room:join", { code: created.room.code, nickname: "白棋测试" });
     assert.equal(joined.ok, true);
     assert.equal(joined.player.color, "white");
+    const webmPayload = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
+    const webmForwarded = new Promise(resolve => white.once("chat:voice", resolve));
+    assert.equal((await emitAck(black, "chat:voice", { mime: "audio/webm;codecs=opus", audio: webmPayload })).ok, true);
+    const webmMessage = await webmForwarded;
+    assert.equal(webmMessage.mime, "audio/webm;codecs=opus");
+    assert.deepEqual(Buffer.from(webmMessage.audio), webmPayload, "WebM voice bytes must be relayed unchanged");
+    const oggPayload = Buffer.from([0x4f, 0x67, 0x67, 0x53]);
+    const oggForwarded = new Promise(resolve => white.once("chat:voice", resolve));
+    assert.equal((await emitAck(black, "chat:voice", { mime: "audio/ogg;codecs=opus", audio: oggPayload })).ok, true);
+    const oggMessage = await oggForwarded;
+    assert.equal(oggMessage.mime, "audio/ogg;codecs=opus");
+    assert.deepEqual(Buffer.from(oggMessage.audio), oggPayload, "Ogg voice bytes must be relayed unchanged");
     spectator = await connect(url);
     const spectated = await emitAck(spectator, "room:join", { code: created.room.code, nickname: "观战测试" });
     assert.equal(spectated.ok, true);
