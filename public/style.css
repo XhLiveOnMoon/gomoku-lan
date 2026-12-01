@@ -42,17 +42,23 @@
 .danmaku-item.lane-0{top:12%}.danmaku-item.lane-1{top:24%}
 @keyframes danmaku-travel{from{transform:translateX(0)}to{transform:translateX(calc(-100cqw - 100% - 360px))}}
 .board-wrap{container-type:inline-size}
-.win-overlay{position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;overflow:hidden}
+ .win-overlay{position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;overflow:hidden}
 .win-overlay[hidden]{display:none}
+.win-overlay.is-transient{animation:win-overlay-lifecycle 3s ease both}
 .win-banner{display:grid;gap:5px;text-align:center;padding:16px 24px;border:1px solid #f2d58a;border-radius:16px;background:#fffdf0ed;box-shadow:0 8px 28px #60430c35;animation:win-pop .45s cubic-bezier(.2,.8,.2,1) both}
 .win-banner strong{font-size:clamp(20px,4vw,32px);color:#8b641c}.win-banner span{font-size:12px;color:#75694f}
 @keyframes win-pop{from{opacity:0;transform:translateY(12px) scale(.88)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes win-overlay-lifecycle{0%,68%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 .confetti{position:absolute;inset:0;overflow:hidden}.confetti i{position:absolute;left:var(--x);top:44%;width:6px;height:10px;border-radius:2px;background:#d9ad50;animation:confetti-burst 1.8s ease-out var(--delay) both}
 .confetti i:nth-child(3n){background:#9bb8a0}.confetti i:nth-child(3n+1){background:#e5b9a0}
 @keyframes confetti-burst{0%{opacity:0;transform:translate(0,0) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translate(var(--drift),-110px) rotate(260deg)}}
-.stone.winning-stone{outline:3px solid #d5a43d;outline-offset:2px;animation:winner-pulse 1.2s ease-in-out 2}
-@keyframes winner-pulse{0%,100%{filter:brightness(1);transform:scale(1)}50%{filter:brightness(1.3);transform:scale(1.12)}}
-.board.game-won .stone:not(.winning-stone){opacity:.62}
+.board.game-won .cell.winning-cell{z-index:4}
+.stone.winning-stone{position:relative;z-index:5;outline:3px solid #f0c45c;outline-offset:3px;box-shadow:0 0 0 6px #f4d98b66,0 0 18px 8px #d5a43d99;animation:winner-closeup 1.5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes winner-closeup{0%{transform:scale(1);filter:brightness(1)}25%,60%{transform:scale(1.32);filter:brightness(1.45)}100%{transform:scale(1);filter:brightness(1)}}
+.board.game-won .cell:not(.winning-cell) .stone{animation:board-focus 3s ease both}
+@keyframes board-focus{0%,65%{opacity:.48}100%{opacity:1}}
+.result-bar{display:flex;align-items:center;gap:9px;min-height:38px;margin:2px auto 0;padding:8px 12px;width:min(100%,620px);border:1px solid #e8e0d3;border-radius:10px;background:#fbf9f4;color:#554a35;font-size:13px}
+.result-bar[hidden]{display:none}.result-mark{font-size:10px;color:#c39a45}.result-bar strong{font-weight:650}
 
 .voice-inbox-heading{margin:2px 0 8px}
 .voice-count{font-size:12px;color:#8b4a22;background:#fff0dc;padding:4px 8px;border-radius:20px;margin-left:auto}
