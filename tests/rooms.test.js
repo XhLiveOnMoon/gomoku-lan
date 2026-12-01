@@ -3,21 +3,38 @@ import assert from "node:assert/strict";
 import { RoomStore } from "../server/rooms.js";
 
 test("room creates host, assigns black/white and spectators", () => {
-  const store=new RoomStore({maxRooms:2,maxMembers:3});
-  const room=store.create("a","Alice");
-  assert.equal(room.players.get("a").color,"black");
-  const second=store.join(room.code,"b","Bob");
-  assert.equal(second.player.color,"white");
-  assert.equal(store.join(room.code,"c","Carol").player.color,"spectator");
-  assert.throws(()=>store.join(room.code,"d","Dave"),/人数已满/);
+  const store = new RoomStore({ maxRooms: 2, maxMembers: 3 });
+  const { room } = store.create("a", "Alice");
+  assert.equal(room.players.get("a").color, "black");
+  const second = store.join(room.code, "b", "Bob");
+  assert.equal(second.player.color, "white");
+  assert.equal(store.join(room.code, "c", "Carol").player.color, "spectator");
+  assert.throws(() => store.join(room.code, "d", "Dave"), /人数已满/);
 });
+
 test("duplicate nickname is rejected and host is transferred", () => {
-  const store=new RoomStore();
-  const room=store.create("a","Alice");
-  store.join(room.code,"b","Bob");
-  assert.throws(()=>store.join(room.code,"c","alice"),/昵称已/);
+  const store = new RoomStore();
+  const { room } = store.create("a", "Alice");
+  store.join(room.code, "b", "Bob");
+  assert.throws(() => store.join(room.code, "c", "alice"), /昵称已/);
   store.remove("a");
-  assert.equal(room.hostId,"b");
+  assert.equal(room.hostId, "b");
   store.remove("b");
-  assert.equal(store.rooms.size,0);
+  assert.equal(store.rooms.size, 0);
+});
+
+test("reconnect preserves seat and game state within grace period", () => {
+  const store = new RoomStore({ reconnectGraceMs: 60_000 });
+  const { room, player } = store.create("a", "Alice");
+  store.join(room.code, "b", "Bob");
+  room.game.status = "playing";
+  room.game.board[7][7] = "black";
+  store.disconnect("a");
+  assert.equal(room.players.get("a").connected, false);
+  assert.equal(room.hostId, "b");
+  const restored = store.reconnect(room.code, player.token, "a2");
+  assert.equal(restored.player.color, "black");
+  assert.equal(restored.player.connected, true);
+  assert.equal(restored.room.game.board[7][7], "black");
+  assert.equal(restored.room.hostId, "b");
 });
