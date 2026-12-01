@@ -5,7 +5,7 @@ import { RoomStore } from "./rooms.js";
 import { createGame, placeStone, startGame } from "./game.js";
 import { requestAction, respondAction, resignGame } from "./game-actions.js";
 import { GameDatabase } from "./database.js";
-import { analyzePosition, chooseMove, smoothAnalysis } from "./ai.js";
+import { analyzePosition, playAiMove, smoothAnalysis } from "./ai.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -121,8 +121,7 @@ function scheduleAiMove(room) {
     const current = rooms.rooms.get(room.code);
     if (current !== room || room.mode !== "ai" || room.game.status !== "playing" || room.game.turn !== room.aiColor) return;
     try {
-      const move = chooseMove(room.game.board, room.aiColor, room.difficulty);
-      const result = placeStone(room.game, move.x, move.y, "white");
+      const result = playAiMove(room.game, room.aiColor, room.difficulty);
       updatePositionAnalysis(room.game);
       scheduleTurnTimeout(room.code, room.game);
       io.to(room.code).emit("game:update", result.game);
