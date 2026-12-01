@@ -86,11 +86,19 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal(timedOut.games[0].winner, "black", "the player whose turn did not expire wins");
     assert.equal(timedOut.games[0].blackPlayer, "黑棋测试");
     assert.equal(timedOut.games[0].whitePlayer, "白棋测试");
+    assert.equal((await emitAck(white, "game:request", { action: "rematch" })).ok, true);
+    assert.equal((await emitAck(reconnected, "game:respond", { accepted: true })).ok, true);
+    assert.equal((await emitAck(white, "game:start")).ok, true);
+    const forfeitUpdate = new Promise(resolve => white.once("game:update", resolve));
     const roomUpdate = new Promise(resolve => white.once("room:update", resolve));
     assert.equal((await emitAck(reconnected, "room:leave")).ok, true);
-    const afterLeave = await roomUpdate;
+    const [forfeitGame, afterLeave] = await Promise.all([forfeitUpdate, roomUpdate]);
+    assert.equal(forfeitGame.winner, "white", "leaving during a match forfeits");
     assert.equal(afterLeave.hostId, white.id);
     assert.equal(afterLeave.players.some(player => player.nickname === "黑棋测试"), false);
+    const allGames = await (await fetch(url + "/api/history?limit=5")).json();
+    assert.equal(allGames.games.length, 2, "the forfeited match is also persisted");
+    assert.equal(allGames.games[0].winner, "white");
   } finally {
     black?.disconnect();
     white?.disconnect();
