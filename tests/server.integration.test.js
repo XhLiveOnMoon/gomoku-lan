@@ -9,7 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 function emitAck(socket, event, payload = {}) {
-  return new Promise(resolve => socket.emit(event, payload, resolve));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`ack timeout: ${event}`)), 5000);
+    socket.emit(event, payload, result => { clearTimeout(timer); resolve(result); });
+  });
 }
 async function waitForServer(url, child) {
   for (let i = 0; i < 80; i++) {
