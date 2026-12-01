@@ -138,7 +138,9 @@ function addMessage(sender,text){const p=document.createElement("p");p.className
 function addVoiceMessage(sender, blob, mime) {
   const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";
   const audio=document.createElement("audio");audio.controls=true;const url=URL.createObjectURL(blob);audio.src=url;
-  voiceObjectUrls.add(url);p.dataset.objectUrl=url;const release=()=>{URL.revokeObjectURL(url);voiceObjectUrls.delete(url);delete p.dataset.objectUrl;};audio.addEventListener("ended",release,{once:true});audio.addEventListener("error",release,{once:true});p.append(b,audio);appendChatMessage(p);
+  const duration=document.createElement("small");duration.textContent="语音消息";
+  audio.addEventListener("loadedmetadata",()=>{if(Number.isFinite(audio.duration))duration.textContent=`语音 · ${Math.ceil(audio.duration)} 秒`;},{once:true});
+  voiceObjectUrls.add(url);p.dataset.objectUrl=url;const release=()=>{URL.revokeObjectURL(url);voiceObjectUrls.delete(url);delete p.dataset.objectUrl;};audio.addEventListener("ended",release,{once:true});audio.addEventListener("error",release,{once:true});p.append(b,duration,audio);appendChatMessage(p);
 }
 function clearVoicePreview() {
   const previewAudio=$("voicePreviewAudio");previewAudio.pause();previewAudio.removeAttribute("src");previewAudio.load();
