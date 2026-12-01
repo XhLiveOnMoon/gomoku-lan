@@ -545,8 +545,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("replayO
 function renderAnalysis(game) {
   if (!room || room.mode !== "ai") return;
   const analysis = game.analysis || {black:50,white:50,score:0};
-  $("blackWinrate").textContent = `${analysis.black}%`;
-  $("whiteWinrate").textContent = `${analysis.white}%`;
+  $("playerWinrate").textContent = `${analysis.black}%`;
   $("analysisScore").textContent = `局面分 ${analysis.score > 0 ? "+" : ""}${analysis.score}`;
   const history = game.analysisHistory?.length ? game.analysisHistory : [{move:0,black:50,white:50}];
   const points = history.slice(-60), left=24, right=252, top=8, bottom=94;
@@ -555,8 +554,12 @@ function renderAnalysis(game) {
   const svg=$("winrateChart"); svg.replaceChildren();
   const ns="http://www.w3.org/2000/svg";
   for(const value of [0,50,100]){const y=yAt(value),line=document.createElementNS(ns,"line");line.setAttribute("x1",left);line.setAttribute("x2",right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-grid");svg.append(line);const label=document.createElementNS(ns,"text");label.setAttribute("x","1");label.setAttribute("y",String(y+3));label.setAttribute("class","chart-label");label.textContent=String(value);svg.append(label);}
-  for(const [key,cls] of [["black","chart-black"],["white","chart-white"]]){const poly=document.createElementNS(ns,"polyline");poly.setAttribute("points",points.map((p,i)=>`${xAt(i)},${yAt(p[key])}`).join(" "));poly.setAttribute("class",cls);svg.append(poly);}
-  const last=points[points.length-1];$("analysisFoot").textContent=`第 ${game.moves.length} 手 · ${last.black > 55 ? "黑棋占优" : last.white > 55 ? "白棋占优" : "双方均势"}`;
+  const poly=document.createElementNS(ns,"polyline");
+  poly.setAttribute("points",points.map((p,i)=>`${xAt(i)},${yAt(p.black)}`).join(" "));
+  poly.setAttribute("class","chart-black");
+  svg.append(poly);
+  const last=points[points.length-1];
+  $("analysisFoot").textContent=`第 ${game.moves.length} 手 · ${last.black > 55 ? "玩家占优（黑棋）" : last.black < 45 ? "AI 占优（白棋）" : "双方均势"}`;
 }
 async function loadHistory() {
   try {
