@@ -42,15 +42,20 @@ export class RoomStore {
   }
   reconnect(code, token, socketId) {
     const room = this.get(code);
-    const entry = [...room.players.entries()].find(([, player]) => player.token === token);
+    const now = Date.now();
+    const entry = [...room.players.entries()].find(([, player]) => player.token === token || (player.previousToken === token && player.previousTokenExpiresAt >= now));
     if (!entry) throw new Error("重连凭证无效或已过期");
     const [oldId, player] = entry;
     if (player.connected) throw new Error("该玩家当前仍在线");
-    const timer = this.reconnectTimers.get(token);
+    const activeToken = player.token;
+    const timer = this.reconnectTimers.get(activeToken) || this.reconnectTimers.get(token);
     if (timer) clearTimeout(timer);
+    this.reconnectTimers.delete(activeToken);
     this.reconnectTimers.delete(token);
     room.players.delete(oldId);
     player.id = socketId;
+    player.previousToken = token;
+    player.previousTokenExpiresAt = now + 10_000;
     player.token = makeToken();
     player.connected = true;
     room.players.set(socketId, player);
