@@ -17,7 +17,7 @@ export class RoomStore {
     if (this.rooms.size >= this.maxRooms) throw new Error("房间数量已达上限");
     let code;
     do { code = makeCode(); } while (this.rooms.has(code));
-    const room = { code, hostId: socketId, players: new Map(), game: createGame(), createdAt: Date.now() };
+    const room = { code, hostId: socketId, players: new Map(), game: createGame(), proposal: null, createdAt: Date.now() };
     room.players.set(socketId, { id: socketId, nickname, color: "black", connected: true });
     this.rooms.set(code, room);
     return room;
