@@ -29,7 +29,7 @@ export function analyzePosition(board){
   if(white>=WEIGHTS.five)return {black:0.1,white:99.9,score:-100};
   const advantage=Math.max(-8,Math.min(8,(black-white)/1_800_000));
   const blackWin=100/(1+Math.exp(-advantage));
-  return {black:Number(blackWin.toFixed(1)),white:Number((100-blackWin).toFixed(1)),score:Math.round(blackWin-blackWin+blackWin-(100-blackWin))};
+  return {black:Number(blackWin.toFixed(1)),white:Number((100-blackWin).toFixed(1)),score:Math.round(blackWin-(100-blackWin))};
 }
 export function chooseMove(board,color="white",difficulty="normal"){
   const levels={easy:5,normal:3,hard:2,expert:1},limit=levels[difficulty]||3,options=[];
