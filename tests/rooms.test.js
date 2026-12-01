@@ -29,12 +29,13 @@ test("reconnect preserves seat and game state within grace period", () => {
   store.join(room.code, "b", "Bob");
   room.game.status = "playing";
   room.game.board[7][7] = "black";
+  const originalToken = player.token;
   store.disconnect("a");
   assert.equal(room.players.get("a").connected, false);
   assert.equal(room.hostId, "b");
-  const restored = store.reconnect(room.code, player.token, "a2");
+  const restored = store.reconnect(room.code, originalToken, "a2");
   assert.equal(restored.player.color, "black");
-  assert.notEqual(restored.player.token, player.token, "reconnect credential rotates after use");
+  assert.notEqual(restored.player.token, originalToken, "reconnect credential rotates after use");
   assert.equal(restored.player.connected, true);
   assert.equal(restored.room.game.board[7][7], "black");
   assert.equal(restored.room.hostId, "b");
