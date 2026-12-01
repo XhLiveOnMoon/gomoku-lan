@@ -6,10 +6,16 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 3000
+      DB_PATH: /data/gomoku.sqlite
       MAX_ROOMS: 50
       MAX_ROOM_MEMBERS: 12
     ports:
       - "3000:3000"
+    volumes:
+      - gomoku-data:/data
     init: true
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  gomoku-data:
