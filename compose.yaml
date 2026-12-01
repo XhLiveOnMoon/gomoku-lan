@@ -6,6 +6,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 38473
+      TURN_DURATION_MS: 60000
       DB_PATH: /data/gomoku.sqlite
       MAX_ROOMS: 50
       MAX_ROOM_MEMBERS: 12
