@@ -54,6 +54,14 @@ function showRoom(data, playerId) {
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
   $("players").replaceChildren(...data.players.map(p => { const li=document.createElement("li"); li.textContent = p.nickname + " · " + ({black:"黑棋",white:"白棋",spectator:"观战"}[p.color] || "成员") + (p.id===data.hostId?" · 房主":""); return li; }));
   renderGame(data.game);
+  if (data.proposal) {
+    $("proposal").textContent = data.proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[data.proposal.action] || "操作") + "请求";
+    const canRespond = data.proposal.from !== me?.id;
+    $("respondYes").hidden = $("respondNo").hidden = !canRespond;
+  } else {
+    $("proposal").textContent = "";
+    $("respondYes").hidden = $("respondNo").hidden = true;
+  }
   $("start").hidden = me?.id !== data.hostId || data.game.status !== "waiting";
 }
 function renderGame(game) {
@@ -78,7 +86,7 @@ socket.on("game:proposal", proposal => {
   $("respondYes").hidden = !canRespond; $("respondNo").hidden = !canRespond;
 });
 socket.on("game:proposal-result", result => {
-  $("proposal").textContent = result.accepted ? "对方已同意请求" : "请求已被拒绝";
+  $("proposal").textContent = result.cancelled ? "发起请求的玩家已离开，请求取消。" : result.accepted ? "对方已同意请求" : "请求已被拒绝";
   $("respondYes").hidden = $("respondNo").hidden = true;
 });
 socket.on("chat:message", m => addMessage(m.sender,m.text));
