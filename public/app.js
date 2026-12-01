@@ -163,7 +163,7 @@ async function sendPendingVoice() {
       clearVoicePreview();
       $("recordStatus").textContent="语音已发送";
     } else {
-      $("recordStatus").textContent="发送失败："+(result?.error||"服务器未接受语音");
+      $("recordStatus").textContent="发送失败（"+mime+"）："+(result?.error||"服务器未接受语音");
     }
   } catch(error) {
     $("recordStatus").textContent="发送失败："+(error?.message||"请检查网络连接后重试");
@@ -173,9 +173,15 @@ async function sendPendingVoice() {
 }
 function prepareVoice(blob,mime) {
   if(blob.size>2*1024*1024){$("recordStatus").textContent="录音过大：语音文件不能超过 2 MB";return;}
-  clearVoicePreview();pendingVoiceBlob=blob;pendingVoiceMime=mime||"audio/webm";
+  const actualMime=String(mime||blob.type||"").trim();
+  const baseMime=actualMime.split(";")[0].trim().toLowerCase();
+  if(!["audio/webm","audio/ogg","audio/mp4"].includes(baseMime)){
+    $("recordStatus").textContent="录音格式无法识别（"+(actualMime||"浏览器未提供 MIME")+"），请更新浏览器后重试。";
+    return;
+  }
+  clearVoicePreview();pendingVoiceBlob=blob;pendingVoiceMime=actualMime;
   previewObjectUrl=URL.createObjectURL(blob);$("voicePreviewAudio").src=previewObjectUrl;
-  $("voicePreview").hidden=false;$("recordStatus").textContent="录音完成，可试听后发送或取消。";
+  $("voicePreview").hidden=false;$("recordStatus").textContent="录音完成 · "+actualMime+"，可试听后发送或取消。";
 }
 async function beginRecording() {
   if(recorder?.state==="recording")return;
@@ -187,18 +193,19 @@ async function beginRecording() {
     if(!recordPointerHeld||!socket.connected){stream.getTracks().forEach(track=>track.stop());return;}
     recordingStream=stream;
     const candidates=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"];
-    const mime=candidates.find(type=>MediaRecorder.isTypeSupported(type));
+    const mime=candidates.find(type=>typeof MediaRecorder.isTypeSupported==="function"&&MediaRecorder.isTypeSupported(type));
     const activeRecorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
     const chunks=[];
     activeRecorder.discardOnStop=false;
     recorder=activeRecorder;
     activeRecorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
     activeRecorder.onstop=()=>{
-      const blob=new Blob(chunks,{type:activeRecorder.mimeType||mime||"audio/webm"});
+      const actualMime=activeRecorder.mimeType||chunks.find(chunk=>chunk.type)?.type||mime||"";
+      const blob=new Blob(chunks,{type:actualMime});
       stream.getTracks().forEach(track=>track.stop());
       if(recordingStream===stream)recordingStream=null;
       if(recordingUiTimer){clearInterval(recordingUiTimer);recordingUiTimer=null;}
-      if(blob.size&&!activeRecorder.discardOnStop)prepareVoice(blob,blob.type);
+      if(blob.size&&!activeRecorder.discardOnStop)prepareVoice(blob,actualMime);
       if(recorder===activeRecorder)recorder=null;
       $("recordBtn").textContent="按住录音";
     };
