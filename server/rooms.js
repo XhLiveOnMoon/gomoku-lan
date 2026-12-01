@@ -40,6 +40,7 @@ export class RoomStore {
     for (const [code, room] of this.rooms) {
       if (!room.players.has(socketId)) continue;
       room.players.delete(socketId);
+      room.proposal = null;
       if (room.hostId === socketId) room.hostId = room.players.keys().next().value || null;
       if (room.players.size === 0) this.rooms.delete(code);
       return room;
