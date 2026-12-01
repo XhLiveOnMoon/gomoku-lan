@@ -26,6 +26,10 @@ export function placeStone(game, x, y, color = game.turn) {
     game.winner = color;
     game.status = "finished";
     game.deadlineAt = null;
+  } else if (game.moves.length === BOARD_SIZE * BOARD_SIZE) {
+    game.winner = "draw";
+    game.status = "finished";
+    game.deadlineAt = null;
   } else {
     game.turn = color === "black" ? "white" : "black";
     game.deadlineAt = Date.now() + TURN_DURATION_MS;
