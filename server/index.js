@@ -41,14 +41,13 @@ function scheduleTurnTimeout(code, game) {
 function persistCompletedGame(room) {
   const game = room.game;
   if (game.status !== "finished" || game.saved) return;
-  const black = [...room.players.values()].find(player => player.color === "black");
-  const white = [...room.players.values()].find(player => player.color === "white");
-  if (!black || !white) return;
+  const participants = room.matchPlayers;
+  if (!participants?.black || !participants?.white) return;
   try {
     database.saveGame({
       roomCode: room.code,
-      blackPlayer: black.nickname,
-      whitePlayer: white.nickname,
+      blackPlayer: participants.black,
+      whitePlayer: participants.white,
       winner: game.winner,
       startedAt: game.startedAt || Date.now(),
       endedAt: Date.now(),
@@ -111,6 +110,10 @@ io.on("connection", socket => {
       if (room.hostId !== socket.id) throw new Error("只有房主可以开始对局");
       if (![...room.players.values()].some(p => p.color === "white")) throw new Error("需要两名玩家才能开始");
       startGame(room.game);
+      room.matchPlayers = {
+        black: [...room.players.values()].find(player => player.color === "black")?.nickname,
+        white: [...room.players.values()].find(player => player.color === "white")?.nickname
+      };
       scheduleTurnTimeout(code, room.game);
       io.to(code).emit("game:update", room.game); ack?.({ ok: true });
     } catch (e) { replyError(ack, e); }
