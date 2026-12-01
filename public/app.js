@@ -2,13 +2,14 @@ const socket = io();
 const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordPointerHeld = false;
+const voiceObjectUrls = new Set();
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   loadHistory();
   const code = localStorage.getItem("gomokuRoomCode");
   const token = localStorage.getItem("gomokuReconnectToken");
   if (code && token) {
-    if (wasDisconnected) $("messages").replaceChildren();
+    if (wasDisconnected) clearChatMessages();
     const result = await request("room:reconnect", { code, token });
     if (result?.ok) {
       showRoom(result.room, result.player.id);
@@ -16,14 +17,36 @@ socket.on("connect", async () => {
     } else {
       localStorage.removeItem("gomokuRoomCode");
       localStorage.removeItem("gomokuReconnectToken");
-      if (wasDisconnected) notice(result?.error || "重连失败，请重新加入房间");
+      if (wasDisconnected) { $("game").hidden = true; $("lobby").hidden = false; room = null; me = null; notice(result?.error || "重连失败，请重新加入房间"); }
     }
   }
   wasDisconnected = false;
 });
-socket.on("disconnect", () => { $("connection").textContent = "连接断开"; wasDisconnected = true; });
+socket.on("disconnect", () => {
+  $("connection").textContent = "连接断开";
+  wasDisconnected = true;
+  clearChatMessages();
+  clearVoicePreview();
+  recordPointerHeld = false;
+  stopRecording();
+  $("proposal").textContent = "连接已断开，待处理的协商请求已失效。";
+  $("respondYes").hidden = $("respondNo").hidden = true;
+});
 function notice(text) { $("notice").textContent = text || ""; }
-function request(event, payload) { return new Promise(resolve => socket.emit(event, payload, resolve)); }
+function request(event, payload) {
+  return new Promise(resolve => {
+    if (!socket.connected) { resolve({ ok: false, error: "连接已断开，操作未发送" }); return; }
+    let settled = false;
+    const finish = result => { if (settled) return; settled = true; clearTimeout(timer); resolve(result); };
+    const timer = setTimeout(() => finish({ ok: false, error: "服务器响应超时" }), 8000);
+    socket.volatile.emit(event, payload, finish);
+  });
+}
+function clearChatMessages() {
+  for (const url of voiceObjectUrls) URL.revokeObjectURL(url);
+  voiceObjectUrls.clear();
+  $("messages").replaceChildren();
+}
 function showRoom(data, playerId) {
   room = data; me = data.players.find(p => p.id === (playerId || socket.id)) || me;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
@@ -62,7 +85,7 @@ function addMessage(sender,text){const p=document.createElement("p");p.className
 function addVoiceMessage(sender, blob, mime) {
   const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";
   const audio=document.createElement("audio");audio.controls=true;const url=URL.createObjectURL(blob);audio.src=url;
-  audio.addEventListener("ended",()=>URL.revokeObjectURL(url),{once:true});p.append(b,audio);$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;
+  voiceObjectUrls.add(url);const release=()=>{URL.revokeObjectURL(url);voiceObjectUrls.delete(url);};audio.addEventListener("ended",release,{once:true});audio.addEventListener("error",release,{once:true});p.append(b,audio);$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;
 }
 function clearVoicePreview() {
   if(previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
