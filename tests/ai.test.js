@@ -70,6 +70,7 @@ test("AI first move is committed with its configured color", () => {
     assert.equal(result.move.color, color);
     assert.equal(game.board[result.move.y][result.move.x], color);
     assert.equal(game.turn, color === "black" ? "white" : "black");
-    assert.equal(game.moves.length, 1);
+    assert.equal(game.moves.at(-1).color, color);
+    assert.equal(game.moves.length, color === "black" ? 1 : 2);
   }
 });
