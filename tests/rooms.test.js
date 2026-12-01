@@ -38,3 +38,11 @@ test("reconnect preserves seat and game state within grace period", () => {
   assert.equal(restored.room.game.board[7][7], "black");
   assert.equal(restored.room.hostId, "b");
 });
+
+test("expired disconnected player is removed after grace period", async () => {
+  const store = new RoomStore({ reconnectGraceMs: 10 });
+  const { room } = store.create("a", "Alice");
+  store.disconnect("a");
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(store.rooms.has(room.code), false);
+});
