@@ -47,6 +47,7 @@ socket.on("disconnect", () => {
   recordPointerHeld = false;
   if (recorder) recorder.discardOnStop = true;
   stopRecording();
+  $("recordStatus").textContent = "连接已断开，未发送的录音已丢弃。";
   $("proposal").textContent = "连接已断开，待处理的协商请求已失效。";
   $("respondYes").hidden = $("respondNo").hidden = true;
 });
