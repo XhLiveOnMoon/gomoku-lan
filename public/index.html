@@ -16,7 +16,11 @@
 <div class="status"><span id="turn">等待开始</span><button id="start">开始对局</button></div><div class="game-actions"><button id="undo" class="secondary">申请悔棋</button><button id="draw" class="secondary">申请和棋</button><button id="resign" class="danger">认输</button><button id="rematch" class="secondary" hidden>申请再来一局</button><button id="respondYes" hidden>同意请求</button><button id="respondNo" hidden class="secondary">拒绝请求</button></div><p id="proposal" class="hint" role="status"></p><div id="board" class="board" aria-label="15乘15五子棋棋盘"></div>
 <p class="hint">黑棋先行 · 点击交叉点落子 · 观战者不可落子</p></div>
 <aside class="panel side"><h2>房间成员</h2><ul id="players"></ul><hr><h2>实时聊天</h2><div id="messages" class="messages" aria-live="polite"></div><form id="chatForm"><input id="chatInput" maxlength="500" placeholder="输入消息…"><button>发送</button></form>
-<div class="voice"><label class="file-label">发送语音（录音文件）<input id="voiceInput" type="file" accept="audio/webm,audio/ogg"></label><small>仅临时转发，最大 2 MB；浏览器选取的文件不会上传到磁盘存储。</small></div></aside>
+<div class="voice">
+<button type="button" id="recordBtn" class="secondary">按住录音</button><small id="recordStatus">最长 60 秒；松开后可试听，再选择发送或取消。</small>
+<div id="voicePreview" hidden><audio id="voicePreviewAudio" controls></audio><div class="actions"><button type="button" id="sendVoice">发送语音</button><button type="button" id="cancelVoice" class="secondary">取消</button></div></div>
+<label class="file-label">或选择语音文件<input id="voiceInput" type="file" accept="audio/webm,audio/ogg,audio/mp4"></label>
+<small>仅临时转发，最大 2 MB；服务端不保存语音文件。</small></div></aside>
 </section>
 </main>
 <script src="/socket.io/socket.io.js"></script><script src="/app.js"></script>
