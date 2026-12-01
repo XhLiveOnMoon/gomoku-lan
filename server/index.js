@@ -14,6 +14,24 @@ const io = new Server(httpServer, { maxHttpBufferSize: 3 * 1024 * 1024, cors: { 
 const rooms = new RoomStore({ maxRooms: Number(process.env.MAX_ROOMS || 50), maxMembers: Number(process.env.MAX_ROOM_MEMBERS || 12) });
 const socketsToRooms = new Map();
 const rateLimits = new Map();
+const turnTimeouts = new Map();
+function scheduleTurnTimeout(code, game) {
+  const previous = turnTimeouts.get(code);
+  if (previous) clearTimeout(previous);
+  if (game.status !== "playing" || !game.deadlineAt) { turnTimeouts.delete(code); return; }
+  const expectedDeadline = game.deadlineAt;
+  const timer = setTimeout(() => {
+    const room = rooms.rooms.get(code);
+    if (!room || room.game !== game || room.game.status !== "playing" || room.game.deadlineAt !== expectedDeadline) return;
+    room.game.status = "finished";
+    room.game.winner = room.game.turn === "black" ? "white" : "black";
+    room.game.deadlineAt = null;
+    turnTimeouts.delete(code);
+    io.to(code).emit("game:update", room.game);
+  }, Math.max(0, expectedDeadline - Date.now()));
+  timer.unref?.();
+  turnTimeouts.set(code, timer);
+}
 const nicknameOk = value => typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 20;
 const replyError = (ack, error) => { if (typeof ack === "function") ack({ ok: false, error: error.message || "请求失败" }); };
 function rateAllowed(socketId, action, limit, windowMs) {
@@ -66,6 +84,7 @@ io.on("connection", socket => {
       if (room.hostId !== socket.id) throw new Error("只有房主可以开始对局");
       if (![...room.players.values()].some(p => p.color === "white")) throw new Error("需要两名玩家才能开始");
       startGame(room.game);
+      scheduleTurnTimeout(code, room.game);
       io.to(code).emit("game:update", room.game); ack?.({ ok: true });
     } catch (e) { replyError(ack, e); }
   });
@@ -75,6 +94,7 @@ io.on("connection", socket => {
       const room = rooms.get(code); const player = room.players.get(socket.id);
       if (!player || player.color === "spectator") throw new Error("观战者不能落子");
       const result = placeStone(room.game, payload.x, payload.y, player.color);
+      scheduleTurnTimeout(code, room.game);
       io.to(code).emit("game:update", result.game); ack?.({ ok: true, move: result.move });
     } catch (e) { replyError(ack, e); }
   });
@@ -92,6 +112,7 @@ io.on("connection", socket => {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code);
       const result = respondAction(room, socket.id, payload.accepted === true);
+      scheduleTurnTimeout(code, room.game);
       io.to(code).emit("game:proposal-result", result);
       io.to(code).emit("game:update", room.game);
       ack?.({ ok: true, result });
@@ -102,6 +123,7 @@ io.on("connection", socket => {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code);
       const game = resignGame(room, socket.id);
+      scheduleTurnTimeout(code, game);
       io.to(code).emit("game:update", game);
       ack?.({ ok: true });
     } catch (e) { replyError(ack, e); }
