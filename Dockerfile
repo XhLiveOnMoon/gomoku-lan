@@ -6,6 +6,6 @@ RUN npm install --omit=dev --no-audit --no-fund
 RUN mkdir -p /data && chown node:node /data
 COPY server ./server
 COPY public ./public
-EXPOSE 3000
+EXPOSE 38473
 USER node
 CMD ["node", "server/index.js"]
