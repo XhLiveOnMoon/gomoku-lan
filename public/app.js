@@ -1,7 +1,7 @@
 const socket = io();
 const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
-let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null;
+let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordPointerHeld = false;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   const code = localStorage.getItem("gomokuRoomCode");
@@ -100,6 +100,7 @@ async function beginRecording() {
     recorder.start(250);$("recordBtn").textContent="正在录音…松开发送预览";
     $("recordStatus").textContent="正在录音，最长 60 秒。";
     maxRecordTimer=setTimeout(stopRecording,60000);
+    if(!recordPointerHeld) stopRecording();
   } catch(error) {
     recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;
     $("recordStatus").textContent="无法访问麦克风："+(error.message||"请检查浏览器权限");
@@ -115,8 +116,8 @@ $("start").onclick=async()=>{const r=await request("game:start",{});if(!r?.ok)no
 $("copy").onclick=()=>navigator.clipboard?.writeText(room?.code||"");
 $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value;if(!text.trim())return;const r=await request("chat:message",{text});if(r?.ok)$("chatInput").value="";else notice(r?.error);};
 $("voiceInput").onchange=e=>{const file=e.target.files[0];if(file)prepareVoice(file,file.type);e.target.value="";};
-$("recordBtn").addEventListener("pointerdown",e=>{e.preventDefault();beginRecording();});
-["pointerup","pointercancel","pointerleave"].forEach(event=>$("recordBtn").addEventListener(event,stopRecording));
+$("recordBtn").addEventListener("pointerdown",e=>{e.preventDefault();recordPointerHeld=true;beginRecording();});
+["pointerup","pointercancel","pointerleave"].forEach(event=>$("recordBtn").addEventListener(event,()=>{recordPointerHeld=false;stopRecording();}));
 $("sendVoice").onclick=sendPendingVoice;
 $("cancelVoice").onclick=()=>{clearVoicePreview();$("recordStatus").textContent="已取消语音。";};
 
