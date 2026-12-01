@@ -172,6 +172,7 @@ async function sendPendingVoice() {
   }
 }
 function prepareVoice(blob,mime) {
+  clearVoicePreview();
   if(blob.size>2*1024*1024){$("recordStatus").textContent="录音过大：语音文件不能超过 2 MB";return;}
   const actualMime=String(mime||blob.type||"").trim();
   const baseMime=actualMime.split(";")[0].trim().toLowerCase();
@@ -179,7 +180,7 @@ function prepareVoice(blob,mime) {
     $("recordStatus").textContent="录音格式无法识别（"+(actualMime||"浏览器未提供 MIME")+"），请更新浏览器后重试。";
     return;
   }
-  clearVoicePreview();pendingVoiceBlob=blob;pendingVoiceMime=actualMime;
+  pendingVoiceBlob=blob;pendingVoiceMime=actualMime;
   previewObjectUrl=URL.createObjectURL(blob);$("voicePreviewAudio").src=previewObjectUrl;
   $("voicePreview").hidden=false;$("recordStatus").textContent="录音完成 · "+actualMime+"，可试听后发送或取消。";
 }
