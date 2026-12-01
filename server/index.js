@@ -126,7 +126,7 @@ io.on("connection", socket => {
       if (typeof payload.token !== "string" || payload.token.length !== 64) throw new Error("重连凭证无效");
       const { room, player } = rooms.reconnect(payload.code, payload.token, socket.id);
       socket.join(room.code); socketsToRooms.set(socket.id, room.code);
-      ack?.({ ok: true, player: { id: player.id, color: player.color }, room: rooms.snapshot(room) });
+      ack?.({ ok: true, player: { id: player.id, color: player.color }, token: player.token, room: rooms.snapshot(room) });
       io.to(room.code).emit("room:update", rooms.snapshot(room));
     } catch (e) { replyError(ack, e); }
   });
