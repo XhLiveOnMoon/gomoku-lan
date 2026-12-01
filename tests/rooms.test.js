@@ -57,3 +57,13 @@ test("idle room expires and notifies the configured callback", async () => {
   assert.equal(store.rooms.has(room.code), false);
   assert.equal(expiredCode, room.code);
 });
+
+test("a new joiner fills the vacant black seat after the black player leaves", () => {
+  const store = new RoomStore();
+  const { room } = store.create("black", "Black");
+  store.join(room.code, "white", "White");
+  store.remove("black");
+  const replacement = store.join(room.code, "new-black", "New Black");
+  assert.equal(replacement.player.color, "black");
+  assert.equal(room.players.get("white").color, "white");
+});
