@@ -8,7 +8,7 @@
 
 - [x] Docker Compose 一键启动基础服务
 - [x] 15×15 棋盘、轮流落子、胜负判定（服务端）、最后一步高亮及每步 60 秒倒计时（超时判负）
-- [x] 房间创建/加入/主动离开、房间成员和观战位；离开时自动转移房主，进行中离开判负
+- [x] 房间创建/加入/主动离开、房间成员和观战位；离开时自动转移房主，进行中离开判负；30 分钟无活动自动关闭
 - [x] Socket.IO 实时同步
 - [x] 实时文字消息（仅在线转发，不写数据库）
 - [x] 按住录音、松开试听、确认发送/取消；语音最长 60 秒、最大 2 MB，服务端仅内存转发
@@ -50,7 +50,7 @@ npm test
 npm run dev
 ```
 
-后端默认监听 `0.0.0.0:38473`。每步时限默认 60 秒，可通过 `TURN_DURATION_MS`（毫秒）调整；`.env.example` 和 Compose 配置均提供默认值。本地开发可直接运行 `npm start`（默认端口 38473）；如需自定义环境变量，可复制 `.env.example` 为 `.env`，再通过 `set -a; . ./.env; set +a` 导入后运行 `npm start`。Docker Compose 使用 `compose.yaml` 中的端口设置。SQLite 数据保存在 `data/gomoku.sqlite`（Docker 使用命名卷 `gomoku-data`）；只保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。`/api/history` 与 `/api/stats` 提供只读数据接口。
+后端默认监听 `0.0.0.0:38473`。每步时限默认 60 秒，可通过 `TURN_DURATION_MS`（毫秒）调整；房间默认 30 分钟无活动自动关闭，可通过 `ROOM_IDLE_TIMEOUT_MS`（毫秒）调整。`.env.example` 和 Compose 配置均提供默认值。本地开发可直接运行 `npm start`（默认端口 38473）；如需自定义环境变量，可复制 `.env.example` 为 `.env`，再通过 `set -a; . ./.env; set +a` 导入后运行 `npm start`。Docker Compose 使用 `compose.yaml` 中的端口设置。SQLite 数据保存在 `data/gomoku.sqlite`（Docker 使用命名卷 `gomoku-data`）；只保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。`/api/history` 与 `/api/stats` 提供只读数据接口。
 
 ## 自动化测试覆盖\n\n测试使用独立临时 SQLite 数据库和系统动态分配的测试端口，避免污染开发数据或占用默认端口。集成测试覆盖房间创建/加入、聊天实时转发且重连不回放、非法落子拒绝、断线重连恢复、回合超时判负及棋局记录持久化、主动离开和房主移交。请在目标部署环境执行 `npm test`；GitHub Actions 的工作流配置不等于已获得通过结果。\n\n## 隐私与数据处理约束
 
