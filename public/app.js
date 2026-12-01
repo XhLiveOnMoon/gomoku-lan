@@ -4,6 +4,7 @@ let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordPointerHeld = false;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
+  loadHistory();
   const code = localStorage.getItem("gomokuRoomCode");
   const token = localStorage.getItem("gomokuReconnectToken");
   if (code && token) {
@@ -44,7 +45,7 @@ function renderGame(game) {
   }
 }
 socket.on("room:update", data => { if(room?.code===data.code) showRoom(data); });
-socket.on("game:update", game => { if(room){room.game=game;renderGame(game);$("start").hidden=!(game.status==="waiting" && me?.id===room.hostId);} });
+socket.on("game:update", game => { if(room){room.game=game;renderGame(game);$("start").hidden=!(game.status==="waiting" && me?.id===room.hostId);if(game.status==="finished")loadHistory();} });
 socket.on("game:proposal", proposal => {
   $("proposal").textContent = proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[proposal.action] || "操作") + "请求";
   const canRespond = proposal.from !== socket.id;
@@ -136,3 +137,32 @@ setInterval(() => {
   $("countdown").textContent = "剩余 " + seconds + " 秒";
   $("countdown").classList.toggle("urgent", seconds <= 10);
 }, 250);
+
+async function loadHistory() {
+  try {
+    const [historyResponse, statsResponse] = await Promise.all([fetch("/api/history?limit=10"), fetch("/api/stats")]);
+    if (!historyResponse.ok || !statsResponse.ok) return;
+    const history = await historyResponse.json();
+    const stats = await statsResponse.json();
+    $("stats").textContent = `累计 ${stats.games} 局 · 黑胜 ${stats.blackWins} · 白胜 ${stats.whiteWins} · 和棋 ${stats.draws}`;
+    $("historyList").replaceChildren(...history.games.map(game => {
+      const li = document.createElement("li");
+      const winner = game.winner === "draw" ? "和棋" : game.winner === "black" ? "黑棋胜" : "白棋胜";
+      const summary = document.createElement("span");
+      summary.textContent = `${game.blackPlayer} vs ${game.whitePlayer} · ${winner} · ${new Date(game.endedAt).toLocaleString()}`;
+      li.append(summary);
+      const details = document.createElement("details");
+      const title = document.createElement("summary");
+      title.textContent = `查看棋谱（${game.moves.length} 手）`;
+      const moves = document.createElement("ol");
+      for (const move of game.moves) {
+        const item = document.createElement("li");
+        item.textContent = `${move.color === "black" ? "黑" : "白"}棋：${String.fromCharCode(65 + move.x)}${move.y + 1}`;
+        moves.append(item);
+      }
+      details.append(title, moves);
+      li.append(details);
+      return li;
+    }));
+  } catch { $("stats").textContent = "对局统计暂时不可用"; }
+}
