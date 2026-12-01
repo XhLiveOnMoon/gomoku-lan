@@ -10,15 +10,23 @@ socket.on("connect", async () => {
   const token = localStorage.getItem("gomokuReconnectToken");
   if (code && token) {
     if (wasDisconnected) clearChatMessages();
-    const result = await request("room:reconnect", { code, token });
+    let result;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      result = await request("room:reconnect", { code, token });
+      if (result?.ok || !String(result?.error || "").includes("仍在线")) break;
+      await new Promise(resolve => setTimeout(resolve, 300));
+    }
     if (result?.ok) {
       if (result.token) localStorage.setItem("gomokuReconnectToken", result.token);
       showRoom(result.room, result.player.id);
       $("proposal").textContent = wasDisconnected ? "已重新连接，棋局已恢复；历史聊天消息不予保留。" : "";
     } else {
-      localStorage.removeItem("gomokuRoomCode");
-      localStorage.removeItem("gomokuReconnectToken");
-      if (wasDisconnected) { $("game").hidden = true; $("lobby").hidden = false; room = null; me = null; notice(result?.error || "重连失败，请重新加入房间"); }
+      if (!String(result?.error || "").includes("仍在线")) {
+        localStorage.removeItem("gomokuRoomCode");
+        localStorage.removeItem("gomokuReconnectToken");
+      }
+      if (wasDisconnected) { $("game").hidden = true; $("lobby").hidden = false; room = null; me = null; }
+      notice(String(result?.error || "").includes("仍在线") ? "该身份仍在其他连接中，请关闭旧页面后重试；重连凭证已保留。" : (result?.error || "重连失败，请重新加入房间"));
     }
   }
   wasDisconnected = false;
