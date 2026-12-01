@@ -1,5 +1,5 @@
 {
-	debug
+	default_sni {$LAN_IP}
 }
 
 :38473 {
