@@ -5,12 +5,15 @@ import { createGame, startGame, placeStone, hasFive } from "../server/game.js";
 test("new game starts empty and waiting", () => {
   const game=createGame();
   assert.equal(game.board.length,15); assert.equal(game.status,"waiting");
+  assert.equal(game.deadlineAt,null);
   assert.ok(game.board.every(row=>row.every(cell=>cell===null)));
 });
 test("turn order, occupied cell and invalid coordinates are enforced", () => {
   const game=startGame(createGame());
+  assert.ok(game.deadlineAt>Date.now());
   placeStone(game,0,0,"black");
   assert.equal(game.turn,"white");
+  assert.ok(game.deadlineAt>Date.now());
   assert.throws(()=>placeStone(game,0,0,"white"),/已有棋子/);
   assert.throws(()=>placeStone(game,1,0,"black"),/尚未轮到/);
   assert.throws(()=>placeStone(game,15,0,"white"),/位置无效/);
