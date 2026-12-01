@@ -29,6 +29,8 @@ jobs:
         run: |
           LAN_IP=127.0.0.1 docker compose config --quiet
           docker run --rm -e LAN_IP=127.0.0.1 -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Check browser client syntax
+        run: node --check public/app.js
       - name: Run application tests
         run: npm test
       - name: Start production Compose stack for HTTPS integration tests
