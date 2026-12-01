@@ -22,6 +22,13 @@ socket.on("connect", async () => {
   }
   wasDisconnected = false;
 });
+socket.on("room:closed", message => {
+  localStorage.removeItem("gomokuRoomCode");
+  localStorage.removeItem("gomokuReconnectToken");
+  clearChatMessages();clearVoicePreview();room=null;me=null;
+  $("game").hidden=true;$("lobby").hidden=false;
+  notice(message?.reason || "房间已关闭");
+});
 socket.on("disconnect", () => {
   $("connection").textContent = "连接断开";
   wasDisconnected = true;
