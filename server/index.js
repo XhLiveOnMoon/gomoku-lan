@@ -62,6 +62,7 @@ function scheduleTurnTimeout(code, game) {
     room.game.winner = room.game.turn === "black" ? "white" : "black";
     room.game.deadlineAt = null;
     room.proposal = null;
+    if (room.mode === "ai") updatePositionAnalysis(room.game);
     persistCompletedGame(room);
     turnTimeouts.delete(code);
     io.to(code).emit("game:update", room.game);
@@ -97,6 +98,7 @@ function expireTurnIfDue(code, room) {
   game.winner = game.turn === "black" ? "white" : "black";
   game.deadlineAt = null;
   room.proposal = null;
+  if (room.mode === "ai") updatePositionAnalysis(game);
   persistCompletedGame(room);
   scheduleTurnTimeout(code, game);
   io.to(code).emit("game:update", game);
