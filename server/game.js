@@ -5,7 +5,7 @@ export function createGame() {
 }
 
 export function startGame(game) {
-  if (game.status === "playing") throw new Error("对局已经开始");
+  if (game.status !== "waiting") throw new Error("当前不能开始新对局");
   game.status = "playing";
   game.deadlineAt = Date.now() + 60_000;
   return game;
