@@ -5,6 +5,7 @@ import { RoomStore } from "./rooms.js";
 import { placeStone, startGame } from "./game.js";
 import { requestAction, respondAction, resignGame } from "./game-actions.js";
 import { GameDatabase } from "./database.js";
+import { analyzePosition, chooseMove } from "./ai.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -69,6 +70,7 @@ function scheduleTurnTimeout(code, game) {
   turnTimeouts.set(code, timer);
 }
 function persistCompletedGame(room) {
+  if (room.mode === "ai") return;
   const game = room.game;
   if (game.status !== "finished" || game.saved) return;
   const participants = room.matchPlayers;
@@ -100,6 +102,27 @@ function expireTurnIfDue(code, room) {
   io.to(code).emit("game:update", game);
   return true;
 }
+function updatePositionAnalysis(game) {
+  const analysis = analyzePosition(game.board);
+  game.analysis = analysis;
+  game.analysisHistory ||= [];
+  game.analysisHistory.push({ move: game.moves.length, black: analysis.black, white: analysis.white });
+  if (game.analysisHistory.length > 120) game.analysisHistory.splice(0, game.analysisHistory.length - 120);
+}
+function scheduleAiMove(room) {
+  setTimeout(() => {
+    const current = rooms.rooms.get(room.code);
+    if (current !== room || room.mode !== "ai" || room.game.status !== "playing" || room.game.turn !== "white") return;
+    try {
+      const move = chooseMove(room.game.board, "white", room.difficulty);
+      const result = placeStone(room.game, move.x, move.y, "white");
+      updatePositionAnalysis(room.game);
+      scheduleTurnTimeout(room.code, room.game);
+      io.to(room.code).emit("game:update", result.game);
+      persistCompletedGame(room);
+    } catch (error) { console.error("AI move failed:", error.message); }
+  }, 180);
+}
 const nicknameOk = value => typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 20;
 const replyError = (ack, error) => { if (typeof ack === "function") ack({ ok: false, error: error.message || "请求失败" }); };
 function rateAllowed(socketId, action, limit, windowMs) {
@@ -120,7 +143,8 @@ io.on("connection", socket => {
       if (!rateAllowed(socket.id, "room:create", 3, 60_000)) throw new Error("创建房间过于频繁，请稍后再试");
       if (socketsToRooms.has(socket.id)) throw new Error("当前连接已经加入房间");
       if (!nicknameOk(payload.nickname)) throw new Error("昵称长度需为 1 至 20 个字符");
-      const { room, player } = rooms.create(socket.id, payload.nickname.trim());
+      const { room, player } = rooms.create(socket.id, payload.nickname.trim(), { mode: payload.mode, difficulty: payload.difficulty });
+      if (room.mode === "ai") { startGame(room.game); room.matchPlayers = { black: player.nickname, white: "五子棋 AI" }; updatePositionAnalysis(room.game); scheduleTurnTimeout(room.code, room.game); }
       socket.join(room.code); socketsToRooms.set(socket.id, room.code);
       ack?.({ ok: true, player: { id: player.id, color: player.color }, token: player.token, room: rooms.snapshot(room) });
       io.to(room.code).emit("room:update", rooms.snapshot(room));
@@ -169,9 +193,11 @@ io.on("connection", socket => {
       if (expireTurnIfDue(code, room)) throw new Error("当前回合已超时，对局结束");
       if (!player || player.color === "spectator") throw new Error("观战者不能落子");
       const result = placeStone(room.game, payload.x, payload.y, player.color);
+      if (room.mode === "ai") updatePositionAnalysis(room.game);
       scheduleTurnTimeout(code, room.game);
       persistCompletedGame(room);
       io.to(code).emit("game:update", result.game); ack?.({ ok: true, move: result.move });
+      if (room.mode === "ai" && room.game.status === "playing" && room.game.turn === "white") scheduleAiMove(room);
     } catch (e) { replyError(ack, e); }
   });
   socket.on("game:request", (payload = {}, ack) => {
