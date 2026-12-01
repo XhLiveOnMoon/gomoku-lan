@@ -36,9 +36,10 @@ function renderGame(game) {
   $("undo").hidden = $("draw").hidden = $("resign").hidden = game.status !== "playing" || !me || me.color === "spectator";
   $("rematch").hidden = game.status !== "finished" || !me || me.color === "spectator";
   const board = $("board"); board.replaceChildren();
+  const lastMove = game.moves?.length ? game.moves[game.moves.length - 1] : null;
   for(let y=0;y<15;y++) for(let x=0;x<15;x++) {
     const cell=document.createElement("button"); cell.className="cell"; cell.type="button"; cell.setAttribute("aria-label",`${x+1}列${y+1}行`);
-    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;cell.append(stone);}
+    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");cell.append(stone);}
     cell.disabled=!me || me.color==="spectator" || game.status!=="playing" || color!==null || game.turn!==me.color;
     cell.addEventListener("click",async()=>{const r=await request("game:move",{x,y});if(!r?.ok) alert(r?.error||"落子失败");});
     board.append(cell);
