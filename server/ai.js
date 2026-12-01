@@ -34,5 +34,5 @@ export function analyzePosition(board){
 export function chooseMove(board,color="white",difficulty="normal"){
   const levels={easy:5,normal:3,hard:2,expert:1},limit=levels[difficulty]||3,options=[];
   for(const {x,y} of candidates(board)){const attack=pointScore(board,x,y,color),opponent=color==="black"?"white":"black",defense=pointScore(board,x,y,opponent);options.push({x,y,score:attack+defense*0.94+Math.random()*Math.max(1,attack*0.025)});}
-  options.sort((a,b)=>b.score-a.score);const pool=options.slice(0,Math.min(limit,options.length));return pool[Math.floor(Math.random()*pool.length)]||{x:7,y:7};
+  options.sort((a,b)=>b.score-a.score);const pool=options.slice(0,Math.min(limit,options.length));const selected=pool[Math.floor(Math.random()*pool.length)]||{x:7,y:7};return {x:selected.x,y:selected.y};
 }
