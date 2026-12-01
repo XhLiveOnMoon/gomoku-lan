@@ -5,12 +5,12 @@ services:
     restart: unless-stopped
     environment:
       HOST: 0.0.0.0
-      PORT: 3000
+      PORT: 38473
       DB_PATH: /data/gomoku.sqlite
       MAX_ROOMS: 50
       MAX_ROOM_MEMBERS: 12
     ports:
-      - "3000:3000"
+      - "38473:38473"
     volumes:
       - gomoku-data:/data
     init: true
