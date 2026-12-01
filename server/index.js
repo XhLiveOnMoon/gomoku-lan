@@ -15,7 +15,22 @@ app.get("/api/history", (req, res) => res.json({ games: database.listGames(req.q
 app.get("/api/stats", (_req, res) => res.json(database.getStats()));
 const httpServer = createServer(app);
 const io = new Server(httpServer, { maxHttpBufferSize: 3 * 1024 * 1024, cors: { origin: false } });
-const rooms = new RoomStore({ maxRooms: Number(process.env.MAX_ROOMS || 50), maxMembers: Number(process.env.MAX_ROOM_MEMBERS || 12) });
+const rooms = new RoomStore({
+  maxRooms: Number(process.env.MAX_ROOMS || 50),
+  maxMembers: Number(process.env.MAX_ROOM_MEMBERS || 12),
+  idleTimeoutMs: Number(process.env.ROOM_IDLE_TIMEOUT_MS || 30 * 60_000),
+  onIdle: room => {
+    io.to(room.code).emit("room:closed", { reason: "房间 30 分钟没有活动，已自动关闭。" });
+    for (const [socketId] of room.players) {
+      io.sockets.sockets.get(socketId)?.leave(room.code);
+      socketsToRooms.delete(socketId);
+      for (const key of rateLimits.keys()) if (key.startsWith(socketId + ":")) rateLimits.delete(key);
+    }
+    const timer = turnTimeouts.get(room.code);
+    if (timer) clearTimeout(timer);
+    turnTimeouts.delete(room.code);
+  }
+});
 const socketsToRooms = new Map();
 const rateLimits = new Map();
 const turnTimeouts = new Map();
