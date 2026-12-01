@@ -32,13 +32,13 @@ test("reconnect preserves seat and game state within grace period", () => {
   const originalToken = player.token;
   store.disconnect("a");
   assert.equal(room.players.get("a").connected, false);
-  assert.equal(room.hostId, "b");
+  assert.equal(room.hostId, "a", "temporary disconnect must not transfer host ownership during reconnect grace");
   const restored = store.reconnect(room.code, originalToken, "a2");
   assert.equal(restored.player.color, "black");
   assert.notEqual(restored.player.token, originalToken, "reconnect credential rotates after use");
   assert.equal(restored.player.connected, true);
   assert.equal(restored.room.game.board[7][7], "black");
-  assert.equal(restored.room.hostId, "b");
+  assert.equal(restored.room.hostId, "a2", "reconnecting host regains the host role");
   store.disconnect("a2");
   const retryAfterLostAck = store.reconnect(room.code, originalToken, "a3");
   assert.equal(retryAfterLostAck.player.connected, true, "the previous token briefly remains valid if the new token acknowledgement was lost");
@@ -80,4 +80,14 @@ test("AI room assigns the selected human color and opposite AI color", () => {
   assert.equal(room.difficulty, "hard");
   assert.equal([...room.players.values()].find(p => p.isAI).color, "black");
   assert.equal(store.snapshot(room).aiColor, "black");
+});
+
+test("host transfers only after reconnect grace expires", async () => {
+  const store = new RoomStore({ reconnectGraceMs: 10 });
+  const { room } = store.create("host", "Host");
+  store.join(room.code, "guest", "Guest");
+  store.disconnect("host");
+  assert.equal(room.hostId, "host");
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(room.hostId, "guest");
 });
