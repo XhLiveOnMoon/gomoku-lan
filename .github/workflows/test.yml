@@ -47,7 +47,11 @@ jobs:
             fi
             sleep 2
           done
-          curl --fail --silent --show-error http://127.0.0.1:38473/lan-root-ca.crt -o /tmp/gomoku-lan-root-ca.crt
+          docker cp gomoku-lan-caddy:/data/caddy/pki/authorities/local/root.crt /tmp/gomoku-lan-root-ca.crt
+          if curl --silent --fail --max-time 3 http://127.0.0.1:38473/ >/dev/null; then
+            echo "Unexpected HTTP listener on port 38473"
+            exit 1
+          fi
           echo "=== Runner curl ==="
           curl --verbose --fail --show-error --cacert /tmp/gomoku-lan-root-ca.crt --max-time 10 https://127.0.0.1:38474/
           echo "=== Runner OpenSSL ==="
