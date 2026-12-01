@@ -151,6 +151,15 @@ $("create").onclick=async()=>{const r=await request("room:create",{nickname:$("n
 $("join").onclick=async()=>{const r=await request("room:join",{code:$("roomCode").value,nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("start").onclick=async()=>{const r=await request("game:start",{});if(!r?.ok)notice(r?.error);};
 $("copy").onclick=()=>navigator.clipboard?.writeText(room?.code||"");
+$("leave").onclick=async()=>{
+  if(!confirm("确定离开当前房间吗？对局进行中离开将判负。"))return;
+  const result=await request("room:leave",{});
+  if(!result?.ok){notice(result?.error||"离开房间失败");return;}
+  localStorage.removeItem("gomokuRoomCode");
+  localStorage.removeItem("gomokuReconnectToken");
+  clearChatMessages();clearVoicePreview();room=null;me=null;
+  $("game").hidden=true;$("lobby").hidden=false;notice("已离开房间");loadHistory();
+};
 $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value;if(!text.trim())return;const r=await request("chat:message",{text});if(r?.ok)$("chatInput").value="";else notice(r?.error);};
 $("voiceInput").onchange=e=>{const file=e.target.files[0];if(file)prepareVoice(file,file.type);e.target.value="";};
 $("recordBtn").addEventListener("pointerdown",e=>{e.preventDefault();recordPointerHeld=true;beginRecording();});
