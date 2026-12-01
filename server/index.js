@@ -26,7 +26,7 @@ function scheduleTurnTimeout(code, game) {
   const expectedDeadline = game.deadlineAt;
   const timer = setTimeout(() => {
     const room = rooms.rooms.get(code);
-    if (!room || room.game !== game || room.game.status !== "playing" || room.game.deadlineAt !== expectedDeadline) return;
+    if (!room || room.game !== game || room.game.status !== "playing" || room.game.deadlineAt !== expectedDeadline) { turnTimeouts.delete(code); return; }
     room.game.status = "finished";
     room.game.winner = room.game.turn === "black" ? "white" : "black";
     room.game.deadlineAt = null;
@@ -182,6 +182,32 @@ io.on("connection", socket => {
     const player = rooms.get(code).players.get(socket.id);
     io.to(code).except(socket.id).emit("chat:voice", { sender: player.nickname, mime: payload.mime, audio: data, at: Date.now() });
     ack?.({ ok: true });
+  });
+  socket.on("room:leave", (_payload, ack) => {
+    try {
+      const code = socketsToRooms.get(socket.id);
+      if (!code) throw new Error("当前未加入房间");
+      const room = rooms.get(code);
+      const player = room.players.get(socket.id);
+      if (player && player.color !== "spectator" && room.game.status === "playing") {
+        const game = resignGame(room, socket.id);
+        scheduleTurnTimeout(code, game);
+        persistCompletedGame(room);
+        io.to(code).emit("game:update", game);
+      }
+      rooms.remove(socket.id);
+      socket.leave(code);
+      socketsToRooms.delete(socket.id);
+      for (const key of rateLimits.keys()) if (key.startsWith(socket.id + ":")) rateLimits.delete(key);
+      if (!rooms.rooms.has(code)) {
+        const timer = turnTimeouts.get(code);
+        if (timer) clearTimeout(timer);
+        turnTimeouts.delete(code);
+      } else {
+        io.to(code).emit("room:update", rooms.snapshot(room));
+      }
+      ack?.({ ok: true });
+    } catch (e) { replyError(ack, e); }
   });
   socket.on("disconnect", () => {
     const room = rooms.disconnect(socket.id);
