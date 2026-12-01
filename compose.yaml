@@ -11,8 +11,8 @@ services:
       MAX_ROOMS: 50
       MAX_ROOM_MEMBERS: 12
       ROOM_IDLE_TIMEOUT_MS: 1800000
-    ports:
-      - "38473:38473"
+    expose:
+      - "38473"
     volumes:
       - gomoku-data:/data
     init: true
@@ -30,5 +30,32 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: gomoku-lan-caddy
+    restart: unless-stopped
+    depends_on:
+      gomoku:
+        condition: service_healthy
+    environment:
+      LAN_IP: ${LAN_IP:?Run bash scripts/setup-lan-https.sh first}
+    ports:
+      - "38473:38473"
+      - "38474:38474"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   gomoku-data:
+  caddy-data:
+  caddy-config:
