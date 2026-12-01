@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { io as createClient } from "socket.io-client";
+
+function emitAck(socket, event, payload = {}) {
+  return new Promise(resolve => socket.emit(event, payload, resolve));
+}
+async function waitForServer(url, child) {
+  for (let i = 0; i < 80; i++) {
+    if (child.exitCode !== null) throw new Error("游戏服务进程提前退出");
+    try { const response = await fetch(url); if (response.ok) return; } catch {}
+    await delay(100);
+  }
+  throw new Error("游戏服务启动超时");
+}
+function connect(url) {
+  return new Promise((resolve, reject) => {
+    const socket = createClient(url, { reconnection: false, timeout: 3000 });
+    socket.once("connect", () => resolve(socket));
+    socket.once("connect_error", reject);
+  });
+}
+
+test("Socket.IO room, authoritative moves and reconnect integration", async () => {
+  const port = 32000 + (process.pid % 10000);
+  const url = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, ["server/index.js"], {
+    cwd: process.cwd(),
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
+    stdio: "ignore"
+  });
+  let black, white, reconnected;
+  try {
+    await waitForServer(url + "/health", child);
+    black = await connect(url);
+    white = await connect(url);
+    const created = await emitAck(black, "room:create", { nickname: "黑棋测试" });
+    assert.equal(created.ok, true);
+    const joined = await emitAck(white, "room:join", { code: created.room.code, nickname: "白棋测试" });
+    assert.equal(joined.ok, true);
+    assert.equal(joined.player.color, "white");
+    assert.equal((await emitAck(black, "game:start")).ok, true);
+    const moved = await emitAck(black, "game:move", { x: 7, y: 7 });
+    assert.equal(moved.ok, true);
+    await delay(50);
+    black.disconnect();
+    await delay(150);
+    reconnected = await connect(url);
+    const restored = await emitAck(reconnected, "room:reconnect", { code: created.room.code, token: created.token });
+    assert.equal(restored.ok, true);
+    assert.equal(restored.room.game.board[7][7], "black");
+    assert.equal(restored.player.color, "black");
+  } finally {
+    black?.disconnect();
+    white?.disconnect();
+    reconnected?.disconnect();
+    child.kill("SIGTERM");
+    await Promise.race([new Promise(resolve => child.once("exit", resolve)), delay(2000)]);
+  }
+});
