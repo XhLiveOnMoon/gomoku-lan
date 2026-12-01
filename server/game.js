@@ -1,5 +1,8 @@
 export const BOARD_SIZE = 15;
-export const TURN_DURATION_MS = Math.max(100, Number(process.env.TURN_DURATION_MS || 60_000));
+const configuredTurnDuration = Number(process.env.TURN_DURATION_MS);
+export const TURN_DURATION_MS = Number.isFinite(configuredTurnDuration) && configuredTurnDuration >= 100
+  ? configuredTurnDuration
+  : 60_000;
 
 export function createGame() {
   return { board: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)), turn: "black", moves: [], winner: null, status: "waiting", deadlineAt: null, startedAt: null, saved: false };
