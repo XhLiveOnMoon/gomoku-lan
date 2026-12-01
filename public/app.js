@@ -108,6 +108,12 @@ function clearChatMessages() {
 function showRoom(data, playerId) {
   room = data; me = data.players.find(p => p.id === (playerId || socket.id)) || me;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
+  const aiRoomInfo = $("aiRoomInfo");
+  aiRoomInfo.hidden = data.mode !== "ai";
+  if (data.mode === "ai") {
+    const difficultyNames = {easy:"入门",normal:"普通",hard:"困难",expert:"大师"};
+    aiRoomInfo.textContent = `人机对战 · ${difficultyNames[data.difficulty] || "普通"} · 你执${me?.color === "white" ? "白棋" : "黑棋"}`;
+  }
   renderPlayers(data.players, data.game);
   $("analysisPanel").hidden = data.mode !== "ai";
   $("sidePanel").hidden = data.mode === "ai";
@@ -160,28 +166,28 @@ function showCelebration(game, winning) {
   if (celebrationKey === key) return;
   celebrationKey = key;
   const draw = game.winner === "draw";
-  $("winTitle").textContent = draw ? "平局" : `${game.winner === "black" ? "黑棋" : "白棋"}获胜！`;
-  $("winSubtitle").textContent = draw ? "棋逢对手，再来一局？" : "漂亮的一手，恭喜获胜！";
+  const aiPlayerLost = room?.mode === "ai" && !draw && game.winner !== me?.color;
+  $("winTitle").textContent = aiPlayerLost ? "本局结束" : draw ? "平局" : `${game.winner === "black" ? "黑棋" : "白棋"}获胜！`;
+  $("winSubtitle").textContent = aiPlayerLost ? `本局结果：${game.winner === "black" ? "黑棋" : "白棋"}获胜` : draw ? "棋逢对手，再来一局？" : "漂亮的一手，恭喜获胜！";
   $("winOverlay").hidden = false;
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const confetti = $("confetti"); confetti.replaceChildren();
-  if (!draw && !reduce) {
+  if (!draw && !aiPlayerLost && !reduce) {
     for(let i=0;i<14;i++){const bit=document.createElement("i");bit.style.setProperty("--x",`${(i*37)%100}%`);bit.style.setProperty("--delay",`${(i%5)*70}ms`);bit.style.setProperty("--drift",`${((i*19)%80)-40}px`);confetti.append(bit);}
   }
-  if (winning.length) {
-    $("winSubtitle").textContent = "五子连线 · "+(game.winner === "black" ? "黑棋" : "白棋")+"获胜";
-  }
+  if (winning.length) $("winSubtitle").textContent = "五子连线 · "+(game.winner === "black" ? "黑棋" : "白棋")+"获胜";
 }
 function renderGame(game) {
-  $("turn").textContent = room?.mode === "ai" && game.status === "playing" && game.turn === "white" ? "AI 正在思考…" : game.status === "finished" ? (game.winner==="draw" ? "双方和棋" : (game.winner==="black"?"黑棋":"白棋")+"获胜") : game.status==="playing" ? (game.turn==="black"?"黑棋":"白棋")+"回合" : "等待房主开始";
+  $("turn").textContent = room?.mode === "ai" && game.status === "playing" && game.turn === room.aiColor ? "AI 正在思考…" : game.status === "finished" ? (game.winner==="draw" ? "双方和棋" : (game.winner==="black"?"黑棋":"白棋")+"获胜") : game.status==="playing" ? (game.turn==="black"?"黑棋":"白棋")+"回合" : "等待房主开始";
   $("undo").hidden = $("draw").hidden = room?.mode === "ai" || game.status !== "playing" || !me || me.color === "spectator";
   $("resign").hidden = game.status !== "playing" || !me || me.color === "spectator";
   $("rematch").hidden = game.status !== "finished" || !me || me.color === "spectator";
   $("rematch").textContent = room?.mode === "ai" ? "再来一局" : "申请再来一局";
   const board = $("board"); board.replaceChildren();
   const lastMove = game.moves?.length ? game.moves[game.moves.length - 1] : null;
-  const winning = winningCells(game); const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
-  board.classList.toggle("game-won", game.status === "finished" && game.winner !== "draw");
+  const aiPlayerLost = room?.mode === "ai" && game.status === "finished" && game.winner !== "draw" && game.winner !== me?.color;
+  const winning = aiPlayerLost ? [] : winningCells(game); const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
+  board.classList.toggle("game-won", game.status === "finished" && game.winner !== "draw" && !aiPlayerLost);
   for(let y=0;y<15;y++) for(let x=0;x<15;x++) {
     const cell=document.createElement("button"); cell.className="cell"; cell.type="button"; cell.setAttribute("aria-label",`${x+1}列${y+1}行`);
     const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");if(winningSet.has(`${x},${y}`))stone.classList.add("winning-stone");cell.append(stone);}
@@ -422,7 +428,7 @@ function stopRecording() {
   if(recorder?.state==="recording"){recorder.stop();$("recordStatus").textContent="正在生成试听…";}
 }
 $("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value,mode:"pvp"});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
-$("createAI").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value,mode:"ai",difficulty:$("aiDifficulty").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
+$("createAI").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value,mode:"ai",difficulty:$("aiDifficulty").value,color:$("aiColor").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("join").onclick=async()=>{const r=await request("room:join",{code:$("roomCode").value,nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
 $("start").onclick=async()=>{const r=await request("game:start",{});if(!r?.ok)notice(r?.error);};
 $("copy").onclick=()=>navigator.clipboard?.writeText(room?.code||"");
@@ -545,8 +551,12 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("replayO
 function renderAnalysis(game) {
   if (!room || room.mode !== "ai") return;
   const analysis = game.analysis || {black:50,white:50,score:0};
-  $("playerWinrate").textContent = `${analysis.black}%`;
-  $("analysisScore").textContent = `局面分 ${analysis.score > 0 ? "+" : ""}${analysis.score}`;
+  const playerColor = me?.color === "white" ? "white" : "black";
+  const playerRate = playerColor === "black" ? analysis.black : analysis.white;
+  const playerScore = playerColor === "black" ? analysis.score : -analysis.score;
+  $("playerWinrate").textContent = `${playerRate}%`;
+  $("analysisScore").textContent = `局面分 ${playerScore > 0 ? "+" : ""}${playerScore}`;
+  $("analysisPanel").querySelector(".winrate-row span").innerHTML = `<i class="legend-dot ${playerColor}-dot"></i>玩家胜率（${playerColor === "black" ? "黑棋" : "白棋"}）`;
   const history = game.analysisHistory?.length ? game.analysisHistory : [{move:0,black:50,white:50}];
   const points = history.slice(-60), left=24, right=252, top=8, bottom=94;
   const xAt=i=>points.length===1?(left+right)/2:left+i/(points.length-1)*(right-left);
@@ -555,11 +565,12 @@ function renderAnalysis(game) {
   const ns="http://www.w3.org/2000/svg";
   for(const value of [0,50,100]){const y=yAt(value),line=document.createElementNS(ns,"line");line.setAttribute("x1",left);line.setAttribute("x2",right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-grid");svg.append(line);const label=document.createElementNS(ns,"text");label.setAttribute("x","1");label.setAttribute("y",String(y+3));label.setAttribute("class","chart-label");label.textContent=String(value);svg.append(label);}
   const poly=document.createElementNS(ns,"polyline");
-  poly.setAttribute("points",points.map((p,i)=>`${xAt(i)},${yAt(p.black)}`).join(" "));
+  poly.setAttribute("points",points.map((p,i)=>`${xAt(i)},${yAt(playerColor === "black" ? p.black : p.white)}`).join(" "));
   poly.setAttribute("class","chart-black");
   svg.append(poly);
   const last=points[points.length-1];
-  $("analysisFoot").textContent=`第 ${game.moves.length} 手 · ${last.black > 55 ? "玩家占优（黑棋）" : last.black < 45 ? "AI 占优（白棋）" : "双方均势"}`;
+  const currentRate = playerColor === "black" ? last.black : last.white;
+  $("analysisFoot").textContent=`第 ${game.moves.length} 手 · ${currentRate > 55 ? "玩家占优" : currentRate < 45 ? "AI 占优" : "双方均势"}`;
 }
 async function loadHistory() {
   try {
