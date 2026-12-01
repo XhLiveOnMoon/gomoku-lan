@@ -1,0 +1,42 @@
+export const BOARD_SIZE = 15;
+
+export function createGame() {
+  return { board: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)), turn: "black", moves: [], winner: null, status: "waiting" };
+}
+
+export function startGame(game) {
+  if (game.status === "playing") throw new Error("对局已经开始");
+  game.status = "playing";
+  return game;
+}
+
+export function placeStone(game, x, y, color = game.turn) {
+  if (game.status !== "playing") throw new Error("当前不在对局中");
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= BOARD_SIZE || y >= BOARD_SIZE) throw new Error("落子位置无效");
+  if (color !== game.turn) throw new Error("尚未轮到该玩家");
+  if (game.board[y][x] !== null) throw new Error("该位置已有棋子");
+  game.board[y][x] = color;
+  const move = { x, y, color, at: Date.now() };
+  game.moves.push(move);
+  if (hasFive(game.board, x, y, color)) {
+    game.winner = color;
+    game.status = "finished";
+  } else {
+    game.turn = color === "black" ? "white" : "black";
+  }
+  return { move, game };
+}
+
+export function hasFive(board, x, y, color) {
+  const axes = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  return axes.some(([dx, dy]) => {
+    let count = 1;
+    for (const sign of [-1, 1]) {
+      let nx = x + dx * sign, ny = y + dy * sign;
+      while (nx >= 0 && ny >= 0 && nx < BOARD_SIZE && ny < BOARD_SIZE && board[ny][nx] === color) {
+        count++; nx += dx * sign; ny += dy * sign;
+      }
+    }
+    return count >= 5;
+  });
+}
