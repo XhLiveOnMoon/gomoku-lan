@@ -144,3 +144,11 @@
   .board-arena .player-info strong { font-size: 12px; }
   .board-arena .player-info small { font-size: 9px; }
 }
+
+/* Make the winning five unmistakable without removing the existing celebration. */
+.win-overlay{align-items:start;padding:5% 8px 8px}
+.win-banner{max-width:min(92%,360px);padding:10px 18px;background:#fffef4f2;box-shadow:0 4px 18px #60430c45}
+.stone.winning-stone{position:relative;z-index:4;outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 6px #d69b25,0 0 0 9px #332719,0 0 18px 10px #ffd65f;animation:winner-pulse 1.2s ease-in-out 2}
+@keyframes winner-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 3px #fff,0 0 0 6px #d69b25,0 0 0 9px #332719,0 0 12px 5px #ffd65f}50%{transform:scale(1.17);box-shadow:0 0 0 5px #fff,0 0 0 10px #ffcf42,0 0 0 13px #332719,0 0 24px 13px #ffdc70}}
+.board.game-won .stone:not(.winning-stone){opacity:.38;filter:grayscale(.45)}
+@media(prefers-reduced-motion:reduce){.stone.winning-stone{animation:none;outline:3px solid #fff;box-shadow:0 0 0 6px #d69b25,0 0 0 9px #332719,0 0 18px 10px #ffd65f}}
