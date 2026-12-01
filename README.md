@@ -50,7 +50,7 @@ npm test
 npm run dev
 ```
 
-后端默认监听 `0.0.0.0:38473`。可复制 `.env.example` 为 `.env` 后运行 `npm start`；Docker Compose 使用 `compose.yaml` 中的端口设置。SQLite 数据保存在 `data/gomoku.sqlite`（Docker 使用命名卷 `gomoku-data`）；只保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。`/api/history` 与 `/api/stats` 提供只读数据接口。
+后端默认监听 `0.0.0.0:38473`。本地开发可直接运行 `npm start`（默认端口 38473）；如需自定义环境变量，可复制 `.env.example` 为 `.env`，再通过 `set -a; . ./.env; set +a` 导入后运行 `npm start`。Docker Compose 使用 `compose.yaml` 中的端口设置。SQLite 数据保存在 `data/gomoku.sqlite`（Docker 使用命名卷 `gomoku-data`）；只保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。`/api/history` 与 `/api/stats` 提供只读数据接口。
 
 ## 隐私与数据处理约束
 
