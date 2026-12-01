@@ -4,7 +4,7 @@
 
 ## 功能
 
-- [x] Docker Compose 部署，仅 HTTPS 入口
+- [x] Docker Compose 部署，HTTP 仅提供根证书下载，游戏仅走 HTTPS
 - [x] 15×15 棋盘、自由规则（不启用禁手，连成五子或以上判胜）、轮流落子、最后一步高亮及每步 60 秒倒计时
 - [x] 房间创建/加入/离开、观战位、房主移交、进行中离开判负、30 分钟无活动自动关闭
 - [x] Socket.IO 实时同步、断线重连恢复座位与棋局
@@ -45,21 +45,18 @@ Caddy 会在后台运行 HTTPS 网关，并自动创建局域网 CA。CA 根证�
 
 | 协议 | 端口 | 用途 |
 |---|---:|---|
-| HTTPS | 38474/TCP | 安全访问及浏览器麦克风 |
+| HTTP | 38473/TCP | 仅下载 Caddy 根证书，不提供游戏服务 |
+| HTTPS | 38474/TCP | 游戏访问及浏览器麦克风 |
 
 访问地址：
 
-- HTTPS：https://<局域网IP>:38474
-- HTTPS：https://<局域网IP>:38474
-- 根证书不通过 HTTP 提供；首次部署后从 Caddy 容器导出，再通过 AirDrop 或其他可信的本地方式传到 iPhone：
-
-  ```bash
-  docker cp gomoku-lan-caddy:/data/caddy/pki/authorities/local/root.crt ./gomoku-lan-root-ca.crt
-  ```
+- 根证书下载：http://<局域网IP>:38473/lan-root-ca.crt
+- 游戏访问：https://<局域网IP>:38474
+- HTTP 端口只响应根证书下载请求，访问首页、游戏页面或 Socket.IO 均返回 404。
 
 ### iPhone 首次信任证书（每台设备只需做一次）
 
-将导出的 `gomoku-lan-root-ca.crt` 通过 AirDrop 或其他可信的本地方式传到 iPhone，安装描述文件；然后进入 **设置 → 通用 → 关于本机 → 证书信任设置**，对 Caddy 根证书启用完全信任。之后使用 HTTPS 地址打开网页并允许麦克风权限。
+在 iPhone Safari 打开根证书下载地址，安装描述文件；然后进入 **设置 → 通用 → 关于本机 → 证书信任设置**，对 Caddy 根证书启用完全信任。之后使用 HTTPS 游戏地址打开网页并允许麦克风权限。
 
 根证书是公开证书，可以下载；CA 私钥不会对外提供，只保存在 Caddy 的 Docker 命名卷中。
 
@@ -98,7 +95,7 @@ npm test
 npm run dev
 ```
 
-后端仅在 Docker 内部网络监听 `0.0.0.0:38473`，宿主机不发布该 HTTP 端口；对局网页只通过 Caddy 的 HTTPS `38474` 端口访问。每步时限默认 60 秒，可通过 `TURN_DURATION_MS`（毫秒）调整；房间默认 30 分钟无活动自动关闭，可通过 `ROOM_IDLE_TIMEOUT_MS`（毫秒）调整。SQLite 保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。Docker 数据保存在命名卷 `gomoku-data`；Caddy CA 数据保存在独立命名卷 `caddy-data`。
+后端仅在 Docker 内部网络监听 `0.0.0.0:38473`；宿主机的 `38473` 由 Caddy 独占，仅提供根证书下载，游戏页面与 Socket.IO 只通过 HTTPS `38474` 访问。每步时限默认 60 秒，可通过 `TURN_DURATION_MS`（毫秒）调整；房间默认 30 分钟无活动自动关闭，可通过 `ROOM_IDLE_TIMEOUT_MS`（毫秒）调整。SQLite 保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。Docker 数据保存在命名卷 `gomoku-data`；Caddy CA 数据保存在独立命名卷 `caddy-data`。
 
 ## 自动化测试
 
