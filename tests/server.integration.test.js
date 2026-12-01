@@ -4,6 +4,9 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { io as createClient } from "socket.io-client";
 import { createServer as createNetServer } from "node:net";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 function emitAck(socket, event, payload = {}) {
   return new Promise(resolve => socket.emit(event, payload, resolve));
@@ -34,9 +37,10 @@ function connect(url) {
 test("Socket.IO room, authoritative moves and reconnect integration", async () => {
   const port = await getFreePort();
   const url = `http://127.0.0.1:${port}`;
+  const dataDir = mkdtempSync(join(tmpdir(), "gomoku-integration-"));
   const child = spawn(process.execPath, ["server/index.js"], {
     cwd: process.cwd(),
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), DB_PATH: join(dataDir, "test.sqlite") },
     stdio: "ignore"
   });
   let black, white, reconnected;
@@ -49,9 +53,14 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     const joined = await emitAck(white, "room:join", { code: created.room.code, nickname: "白棋测试" });
     assert.equal(joined.ok, true);
     assert.equal(joined.player.color, "white");
+    const chatReceived = new Promise(resolve => white.once("chat:message", resolve));
+    assert.equal((await emitAck(black, "chat:message", { text: "仅实时转发" })).ok, true);
+    assert.equal((await chatReceived).text, "仅实时转发");
     assert.equal((await emitAck(black, "game:start")).ok, true);
-    const moved = await emitAck(black, "game:move", { x: 7, y: 7 });
-    assert.equal(moved.ok, true);
+    assert.equal((await emitAck(black, "game:move", { x: 7, y: 7 })).ok, true);
+    assert.equal((await emitAck(black, "game:move", { x: 8, y: 7 })).ok, false, "same player cannot move twice");
+    assert.equal((await emitAck(white, "game:move", { x: 7, y: 7 })).ok, false, "occupied cell must be rejected");
+    const moved = { ok: true };
     await delay(50);
     const disconnectedUpdate = new Promise(resolve => white.once("room:update", resolve));
     black.disconnect();
@@ -62,11 +71,16 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal(restored.ok, true);
     assert.equal(restored.room.game.board[7][7], "black");
     assert.equal(restored.player.color, "black");
+    let replayedChat = false;
+    reconnected.on("chat:message", () => { replayedChat = true; });
+    await delay(150);
+    assert.equal(replayedChat, false, "chat history must not replay after reconnect");
   } finally {
     black?.disconnect();
     white?.disconnect();
     reconnected?.disconnect();
     child.kill("SIGTERM");
     await Promise.race([new Promise(resolve => child.once("exit", resolve)), delay(2000)]);
+    rmSync(dataDir, { recursive: true, force: true });
   }
 });
