@@ -48,10 +48,15 @@ jobs:
             sleep 2
           done
           docker cp gomoku-lan-caddy:/data/caddy/pki/authorities/local/root.crt /tmp/gomoku-lan-root-ca.crt
-          if curl --silent --fail --max-time 3 http://127.0.0.1:38473/ >/dev/null; then
-            echo "Unexpected HTTP listener on port 38473"
-            exit 1
-          fi
+          curl --fail --silent --show-error http://127.0.0.1:38473/lan-root-ca.crt -o /tmp/http-root.crt
+          openssl x509 -in /tmp/http-root.crt -noout -subject
+          for path in / /index.html /socket.io/; do
+            code=$(curl --silent --output /dev/null --write-out "%{http_code}" "http://127.0.0.1:38473$path")
+            if [ "$code" != "404" ]; then
+              echo "HTTP path $path should return 404, got $code"
+              exit 1
+            fi
+          done
           echo "=== Runner curl ==="
           curl --verbose --fail --show-error --cacert /tmp/gomoku-lan-root-ca.crt --max-time 10 https://127.0.0.1:38474/
           echo "=== Runner OpenSSL ==="
