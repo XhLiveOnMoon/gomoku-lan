@@ -30,9 +30,11 @@ export function respondAction(room, playerId, accepted) {
     room.game.turn = move.color;
     room.game.winner = null;
     room.game.status = "playing";
+    room.game.deadlineAt = Date.now() + 60_000;
   } else if (proposal.action === "draw") {
     room.game.winner = "draw";
     room.game.status = "finished";
+    room.game.deadlineAt = null;
   } else if (proposal.action === "rematch") {
     room.game = createGame();
   }
@@ -44,6 +46,7 @@ export function resignGame(room, playerId) {
   if (!player || player.color === "spectator") throw new Error("只有对弈玩家可以认输");
   if (room.game.status !== "playing") throw new Error("当前没有进行中的对局");
   room.game.status = "finished";
+  room.game.deadlineAt = null;
   room.game.winner = player.color === "black" ? "white" : "black";
   room.proposal = null;
   return room.game;
