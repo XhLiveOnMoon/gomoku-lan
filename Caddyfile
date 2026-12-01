@@ -1,0 +1,17 @@
+:38473 {
+	@root path /lan-root-ca.crt
+	handle @root {
+		root * /certs
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=gomoku-lan-root-ca.crt"
+		file_server
+	}
+	handle {
+		reverse_proxy gomoku:38473
+	}
+}
+
+https://{$LAN_IP}:38474 {
+	tls internal
+	reverse_proxy gomoku:38473
+}
