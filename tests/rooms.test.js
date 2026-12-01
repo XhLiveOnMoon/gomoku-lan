@@ -70,3 +70,14 @@ test("a new joiner fills the vacant black seat after the black player leaves", (
   assert.equal(replacement.player.color, "black");
   assert.equal(room.players.get("white").color, "white");
 });
+
+
+test("AI room assigns the selected human color and opposite AI color", () => {
+  const store = new RoomStore();
+  const { room, player } = store.create("human-white", "Alice", { mode: "ai", color: "white", difficulty: "hard" });
+  assert.equal(player.color, "white");
+  assert.equal(room.aiColor, "black");
+  assert.equal(room.difficulty, "hard");
+  assert.equal([...room.players.values()].find(p => p.isAI).color, "black");
+  assert.equal(store.snapshot(room).aiColor, "black");
+});
