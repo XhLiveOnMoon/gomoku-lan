@@ -15,7 +15,7 @@ export class RoomStore {
     this.maxMembers = maxMembers;
     this.reconnectGraceMs = reconnectGraceMs;
     this.reconnectTimers = new Map();
-    this.idleTimeoutMs = idleTimeoutMs;
+    this.idleTimeoutMs = Number.isFinite(idleTimeoutMs) && idleTimeoutMs > 0 ? idleTimeoutMs : 30 * 60_000;
     this.onIdle = onIdle;
     this.idleTimers = new Map();
   }
