@@ -212,14 +212,17 @@ function winningCells(game) {
 }
 function showCelebration(game, winning) {
   const key = game.status === "finished" ? `${game.winner}:${game.moves?.length||0}` : null;
-  if (!key) { celebrationKey=null; $("winOverlay").hidden=true; $("confetti").replaceChildren(); return; }
+  if (!key) { celebrationKey=null; $("winOverlay").hidden=true; $("winOverlay").classList.remove("is-transient"); $("confetti").replaceChildren(); return; }
   if (celebrationKey === key) return;
   celebrationKey = key;
   const draw = game.winner === "draw";
   const localNeutralEnd = !draw && game.winner !== me?.color;
-  $("winTitle").textContent = localNeutralEnd ? "本局结束" : draw ? "平局" : `${game.winner === "black" ? "黑棋" : "白棋"}获胜！`;
-  $("winSubtitle").textContent = localNeutralEnd ? `本局结果：${game.winner === "black" ? "黑棋" : "白棋"}获胜` : draw ? "棋逢对手，再来一局？" : winning.length ? "漂亮的一手，恭喜获胜！" : "对手认输或超时，恭喜获胜！";
+  $("winTitle").textContent = localNeutralEnd ? "本局结束" : draw ? "平局" : "恭喜获胜！";
+  $("winSubtitle").textContent = localNeutralEnd ? `${game.winner === "black" ? "黑棋" : "白棋"}获胜` : draw ? "双方和棋" : winning.length ? "五子连珠" : "对手认输或超时";
   $("winOverlay").hidden = false;
+  $("winOverlay").classList.remove("is-transient");
+  void $("winOverlay").offsetWidth;
+  $("winOverlay").classList.add("is-transient");
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const confetti = $("confetti"); confetti.replaceChildren();
   if (!draw && !localNeutralEnd && !reduce) {
@@ -237,11 +240,18 @@ function renderGame(game) {
   const lastMove = game.moves?.length ? game.moves[game.moves.length - 1] : null;
   const candidateWinning = winningCells(game);
   const localNeutralEnd = game.status === "finished" && game.winner !== "draw" && game.winner !== me?.color;
-  const winning = localNeutralEnd ? [] : candidateWinning; const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
+  const winning = localNeutralEnd ? [] : candidateWinning.slice(0, 5);
+  const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
   board.classList.toggle("game-won", game.status === "finished" && game.winner !== "draw" && winning.length > 0);
+  $("resultBar").hidden = game.status !== "finished";
+  if (game.status === "finished") {
+    const resultText = game.winner === "draw" ? "本局和棋" : `${game.winner === "black" ? "黑棋" : "白棋"}获胜`;
+    const reason = candidateWinning.length ? "五子连珠" : "对手认输或超时";
+    $("resultText").textContent = `${resultText} · ${reason}`;
+  }
   for(let y=0;y<15;y++) for(let x=0;x<15;x++) {
     const cell=document.createElement("button"); cell.className="cell"; cell.type="button"; cell.setAttribute("aria-label",`${x+1}列${y+1}行`);
-    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");if(winningSet.has(`${x},${y}`))stone.classList.add("winning-stone");cell.append(stone);}
+    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");if(winningSet.has(`${x},${y}`)){stone.classList.add("winning-stone");cell.classList.add("winning-cell");}cell.append(stone);}
     cell.disabled=!me || me.color==="spectator" || game.status!=="playing" || color!==null || game.turn!==me.color;
     cell.addEventListener("click",async()=>{const r=await request("game:move",{x,y});if(!r?.ok) alert(r?.error||"落子失败");});
     board.append(cell);
