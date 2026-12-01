@@ -59,7 +59,7 @@ app.get("/api/room-qr/:code", async (req, res) => {
     const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
     const protocol = forwardedProto === "https" ? "https" : "http";
     const host = req.get("host");
-    if (!host || /[\\r\\n]/.test(host)) return res.sendStatus(400);
+    if (!host || /[\r\n]/.test(host)) return res.sendStatus(400);
     const joinUrl = `${protocol}://${host}/?room=${code}`;
     const svg = await QRCode.toString(joinUrl, { type: "svg", errorCorrectionLevel: "M", margin: 2, width: 240 });
     res.set("Cache-Control", "no-store").type("image/svg+xml").send(svg);
