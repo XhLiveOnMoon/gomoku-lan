@@ -39,6 +39,9 @@ test("reconnect preserves seat and game state within grace period", () => {
   assert.equal(restored.player.connected, true);
   assert.equal(restored.room.game.board[7][7], "black");
   assert.equal(restored.room.hostId, "b");
+  store.disconnect("a2");
+  const retryAfterLostAck = store.reconnect(room.code, originalToken, "a3");
+  assert.equal(retryAfterLostAck.player.connected, true, "the previous token briefly remains valid if the new token acknowledgement was lost");
 });
 
 test("expired disconnected player is removed after grace period", async () => {
