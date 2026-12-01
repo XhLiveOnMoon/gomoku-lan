@@ -68,6 +68,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     reconnected = await connect(url);
     const restored = await emitAck(reconnected, "room:reconnect", { code: created.room.code, token: created.token });
     assert.equal(restored.ok, true);
+    assert.notEqual(restored.token, created.token, "server must rotate reconnect token");
     assert.equal(restored.room.game.board[7][7], "black");
     assert.equal(restored.player.color, "black");
     let replayedChat = false;
