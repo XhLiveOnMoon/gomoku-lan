@@ -29,11 +29,11 @@ async function getFreePort() {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   return port;
 }
-function connect(url) {
+function connect(url, options = {}) {
   return new Promise((resolve, reject) => {
-    const socket = createClient(url, { reconnection: false, timeout: 3000 });
+    const socket = createClient(url, { reconnection: false, timeout: 3000, ...options });
     socket.once("connect", () => resolve(socket));
-    socket.once("connect_error", reject);
+    socket.once("connect_error", error => { socket.close(); reject(error); });
   });
 }
 
@@ -49,6 +49,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
   let black, white, spectator, reconnected;
   try {
     await waitForServer(url + "/health", child);
+    await assert.rejects(connect(url, { extraHeaders: { Origin: "https://evil.example" } }), /websocket error|xhr poll error|xhr post error/i);
     black = await connect(url);
     white = await connect(url);
     const created = await emitAck(black, "room:create", { nickname: "黑棋测试" });
