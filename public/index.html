@@ -23,6 +23,13 @@
 <label class="file-label">或选择语音文件<input id="voiceInput" type="file" accept="audio/webm,audio/ogg,audio/mp4"></label>
 <small>仅临时转发，最大 2 MB；服务端不保存语音文件。</small></div></aside>
 </section>
+<div id="replayOverlay" class="replay-overlay" hidden>
+  <section class="panel replay-dialog" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
+    <div class="room-head"><h2 id="replayTitle">棋谱回放</h2><button id="closeReplay" class="secondary" type="button">关闭</button></div>
+    <div id="replayBoard" class="board replay-board" aria-label="棋谱回放棋盘"></div>
+    <div class="replay-controls"><button id="prevMove" class="secondary" type="button">上一步</button><span id="replayStep">0 / 0</span><button id="nextMove" type="button">下一步</button><button id="playReplay" class="secondary" type="button">自动播放</button></div>
+  </section>
+</div>
 </main>
 <script src="/socket.io/socket.io.js"></script><script src="/app.js"></script>
 </body></html>
