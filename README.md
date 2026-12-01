@@ -28,13 +28,17 @@ cd gomoku-lan
 docker compose up -d --build
 ```
 
+默认服务端口：**38473/TCP**（可在 Compose 配置中调整，但宿主机端口与容器端口需保持一致）。
+
 浏览器访问：
 
 ```
-http://<局域网主机IP>:3000
+http://<局域网主机IP>:38473
 ```
 
 查看日志：`docker compose logs -f`；停止：`docker compose down`。
+
+如启用了主机防火墙，请允许局域网访问 TCP 38473。不要把该端口直接映射到公网。
 
 ## 本地开发与测试
 
@@ -46,7 +50,7 @@ npm test
 npm run dev
 ```
 
-后端默认监听 `0.0.0.0:3000`。SQLite 数据保存在 `data/gomoku.sqlite`（Docker 使用命名卷 `gomoku-data`）；只保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。`/api/history` 与 `/api/stats` 提供只读数据接口。
+后端默认监听 `0.0.0.0:38473`。可复制 `.env.example` 为 `.env` 后运行 `npm start`；Docker Compose 使用 `compose.yaml` 中的端口设置。SQLite 数据保存在 `data/gomoku.sqlite`（Docker 使用命名卷 `gomoku-data`）；只保存完赛棋局、棋谱和胜负统计，不保存聊天消息或语音。`/api/history` 与 `/api/stats` 提供只读数据接口。
 
 ## 隐私与数据处理约束
 
