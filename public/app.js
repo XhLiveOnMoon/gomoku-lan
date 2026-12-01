@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordPointerHeld = false;
 const voiceObjectUrls = new Set();
+let discardCurrentRecording = false;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   loadHistory();
@@ -28,6 +29,7 @@ socket.on("disconnect", () => {
   clearChatMessages();
   clearVoicePreview();
   recordPointerHeld = false;
+  discardCurrentRecording = true;
   stopRecording();
   $("proposal").textContent = "连接已断开，待处理的协商请求已失效。";
   $("respondYes").hidden = $("respondNo").hidden = true;
@@ -111,6 +113,7 @@ async function beginRecording() {
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){notice("当前浏览器不支持网页录音");return;}
   if(!window.isSecureContext&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"){$("recordStatus").textContent="浏览器要求 HTTPS 才能使用麦克风，请配置局域网 HTTPS。";return;}
   try {
+    discardCurrentRecording=false;
     recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
     const candidates=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"];
     const mime=candidates.find(type=>MediaRecorder.isTypeSupported(type));
@@ -119,7 +122,8 @@ async function beginRecording() {
     recorder.onstop=()=>{
       const blob=new Blob(voiceChunks,{type:recorder.mimeType||mime||"audio/webm"});
       recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;
-      if(blob.size)prepareVoice(blob,blob.type);
+      if(blob.size&&!discardCurrentRecording)prepareVoice(blob,blob.type);
+      discardCurrentRecording=false;
       $("recordBtn").textContent="按住录音";
     };
     recorder.start(250);$("recordBtn").textContent="正在录音…松开发送预览";
