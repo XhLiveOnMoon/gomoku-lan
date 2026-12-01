@@ -101,7 +101,7 @@ export class RoomStore {
       player.connected = false;
       this.touch(room);
       room.proposal = null;
-      if (room.hostId === socketId) room.hostId = [...room.players.values()].find(p => p.connected)?.id || null;
+      if (room.hostId === socketId) room.hostId = [...room.players.values()].find(p => p.connected && !p.isAI)?.id || null;
       const token = player.token;
       const timer = setTimeout(() => {
         const current = this.rooms.get(code);
