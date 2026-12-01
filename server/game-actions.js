@@ -3,6 +3,8 @@ import { createGame, TURN_DURATION_MS } from "./game.js";
 export function requestAction(room, playerId, action) {
   const player = room.players.get(playerId);
   if (!player || player.color === "spectator") throw new Error("只有对弈玩家可以发起操作");
+  const opponent = [...room.players.values()].find(candidate => candidate.color !== "spectator" && candidate.id !== playerId);
+  if (!opponent || opponent.connected === false) throw new Error("对方当前不在线，无法发起协商");
   if (room.proposal) throw new Error("已有待处理的协商请求");
   if (action === "undo" || action === "draw") {
     if (room.game.status !== "playing") throw new Error("当前没有进行中的对局");
