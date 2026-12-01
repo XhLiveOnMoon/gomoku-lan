@@ -71,3 +71,7 @@
 .voice-card-status{display:block;margin-top:6px}
 .voice-card audio{display:none}
 @media(prefers-reduced-motion:reduce){.danmaku-item{animation:none;left:8px}.win-banner,.confetti i,.stone.winning-stone{animation:none}.stone.winning-stone{outline-color:#d5a43d}}
+
+/* Close the playable grid on all four sides, inside the board's wood margin. */
+.board{position:relative}
+.board::after{content:"";position:absolute;inset:2.8%;border:1px solid #76552d;pointer-events:none;z-index:2}
