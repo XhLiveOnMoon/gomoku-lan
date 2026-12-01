@@ -1,7 +1,7 @@
 const socket = io();
 const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
-let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordPointerHeld = false;
+let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordingUiTimer = null, recordPointerHeld = false;
 const voiceObjectUrls = new Set();
 let replayGame = null, replayIndex = 0, replayTimer = null;
 socket.on("connect", async () => {
@@ -182,12 +182,19 @@ async function beginRecording() {
       const blob=new Blob(chunks,{type:activeRecorder.mimeType||mime||"audio/webm"});
       stream.getTracks().forEach(track=>track.stop());
       if(recordingStream===stream)recordingStream=null;
+      if(recordingUiTimer){clearInterval(recordingUiTimer);recordingUiTimer=null;}
       if(blob.size&&!activeRecorder.discardOnStop)prepareVoice(blob,blob.type);
       if(recorder===activeRecorder)recorder=null;
       $("recordBtn").textContent="按住录音";
     };
     activeRecorder.start(250);$("recordBtn").textContent="正在录音…松开发送预览";
-    $("recordStatus").textContent="正在录音，最长 60 秒。";
+    const startedAt=Date.now();
+    const updateRecordingTime=()=>{
+      const seconds=Math.min(60,Math.floor((Date.now()-startedAt)/1000));
+      $("recordStatus").textContent=`正在录音 ${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")} / 01:00`;
+    };
+    updateRecordingTime();
+    recordingUiTimer=setInterval(updateRecordingTime,250);
     maxRecordTimer=setTimeout(stopRecording,60000);
     if(!recordPointerHeld) stopRecording();
   } catch(error) {
@@ -198,6 +205,7 @@ async function beginRecording() {
 }
 function stopRecording() {
   if(maxRecordTimer){clearTimeout(maxRecordTimer);maxRecordTimer=null;}
+  if(recordingUiTimer){clearInterval(recordingUiTimer);recordingUiTimer=null;}
   if(recorder?.state==="recording"){recorder.stop();$("recordStatus").textContent="正在生成试听…";}
 }
 $("create").onclick=async()=>{const r=await request("room:create",{nickname:$("nickname").value});if(r?.ok){localStorage.setItem("gomokuRoomCode",r.room.code);localStorage.setItem("gomokuReconnectToken",r.token);showRoom(r.room,r.player.id);}else notice(r?.error);};
