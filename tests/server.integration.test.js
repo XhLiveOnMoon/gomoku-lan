@@ -65,6 +65,10 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     white = await connect(url);
     const created = await emitAck(black, "room:create", { nickname: "黑棋测试" });
     assert.equal(created.ok, true);
+    const qrResponse = await fetch(`${url}/api/room-qr/${created.room.code}`);
+    assert.equal(qrResponse.status, 200, "waiting PvP room exposes a QR code");
+    assert.match(qrResponse.headers.get("content-type") || "", /image\/svg\+xml/);
+    assert.match(await qrResponse.text(), /<svg/i, "QR endpoint returns an SVG image");
     const joined = await emitAck(white, "room:join", { code: created.room.code, nickname: "白棋测试" });
     assert.equal(joined.ok, true);
     assert.equal(joined.player.color, "white");
@@ -87,6 +91,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     const chatReceived = new Promise(resolve => white.once("chat:message", resolve));
     assert.equal((await emitAck(black, "chat:message", { text: "仅实时转发" })).ok, true);
     assert.equal((await chatReceived).text, "仅实时转发");
+    assert.equal((await emitAck(white, "game:start")).ok, false, "only the room host may start the match");
     assert.equal((await emitAck(black, "game:start")).ok, true);
     assert.equal((await emitAck(spectator, "game:move", { x: 0, y: 0 })).ok, false, "spectators cannot place stones");
     assert.equal((await emitAck(black, "game:move", { x: 7, y: 7 })).ok, true);
@@ -103,6 +108,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.notEqual(restored.token, created.token, "server must rotate reconnect token");
     assert.equal(restored.room.game.board[7][7], "black");
     assert.equal(restored.player.color, "black");
+    assert.equal(restored.room.hostId, reconnected.id, "host role follows the original host after reconnect");
     let replayedChat = false;
     reconnected.on("chat:message", () => { replayedChat = true; });
     await delay(150);
@@ -115,7 +121,8 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal(timedOut.games[0].whitePlayer, "白棋测试");
     assert.equal((await emitAck(white, "game:request", { action: "rematch" })).ok, true);
     assert.equal((await emitAck(reconnected, "game:respond", { accepted: true })).ok, true);
-    assert.equal((await emitAck(white, "game:start")).ok, true);
+    assert.equal((await emitAck(white, "game:start")).ok, false, "the other player cannot take over while the host is connected again");
+    assert.equal((await emitAck(reconnected, "game:start")).ok, true);
     const forfeitUpdate = new Promise(resolve => white.once("game:update", resolve));
     const roomUpdate = new Promise(resolve => white.once("room:update", resolve));
     assert.equal((await emitAck(reconnected, "room:leave")).ok, true);
