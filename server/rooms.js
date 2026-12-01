@@ -6,29 +6,49 @@ function makeCode() {
   const bytes = randomBytes(6);
   return Array.from(bytes, b => CODE_CHARS[b % CODE_CHARS.length]).join("");
 }
+function makeToken() { return randomBytes(32).toString("hex"); }
 
 export class RoomStore {
-  constructor({ maxRooms = 50, maxMembers = 12 } = {}) {
+  constructor({ maxRooms = 50, maxMembers = 12, reconnectGraceMs = 60_000 } = {}) {
     this.rooms = new Map();
     this.maxRooms = maxRooms;
     this.maxMembers = maxMembers;
+    this.reconnectGraceMs = reconnectGraceMs;
+    this.reconnectTimers = new Map();
   }
   create(socketId, nickname) {
     if (this.rooms.size >= this.maxRooms) throw new Error("房间数量已达上限");
     let code;
     do { code = makeCode(); } while (this.rooms.has(code));
     const room = { code, hostId: socketId, players: new Map(), game: createGame(), proposal: null, createdAt: Date.now() };
-    room.players.set(socketId, { id: socketId, nickname, color: "black", connected: true });
+    const player = { id: socketId, token: makeToken(), nickname, color: "black", connected: true };
+    room.players.set(socketId, player);
     this.rooms.set(code, room);
-    return room;
+    return { room, player };
   }
   join(code, socketId, nickname) {
     const room = this.get(code);
     if (room.players.size >= this.maxMembers) throw new Error("房间人数已满");
     if ([...room.players.values()].some(p => p.nickname.toLowerCase() === nickname.toLowerCase())) throw new Error("该昵称已在房间内使用");
     const color = ![...room.players.values()].some(p => p.color === "white") ? "white" : "spectator";
-    const player = { id: socketId, nickname, color, connected: true };
+    const player = { id: socketId, token: makeToken(), nickname, color, connected: true };
     room.players.set(socketId, player);
+    return { room, player };
+  }
+  reconnect(code, token, socketId) {
+    const room = this.get(code);
+    const entry = [...room.players.entries()].find(([, player]) => player.token === token);
+    if (!entry) throw new Error("重连凭证无效或已过期");
+    const [oldId, player] = entry;
+    if (player.connected) throw new Error("该玩家当前仍在线");
+    const timer = this.reconnectTimers.get(token);
+    if (timer) clearTimeout(timer);
+    this.reconnectTimers.delete(token);
+    room.players.delete(oldId);
+    player.id = socketId;
+    player.connected = true;
+    room.players.set(socketId, player);
+    if (!room.hostId) room.hostId = socketId;
     return { room, player };
   }
   get(code) {
@@ -36,12 +56,40 @@ export class RoomStore {
     if (!room) throw new Error("房间不存在或已关闭");
     return room;
   }
+  disconnect(socketId) {
+    for (const [code, room] of this.rooms) {
+      const player = room.players.get(socketId);
+      if (!player) continue;
+      player.connected = false;
+      room.proposal = null;
+      if (room.hostId === socketId) room.hostId = [...room.players.values()].find(p => p.connected)?.id || null;
+      const token = player.token;
+      const timer = setTimeout(() => {
+        const current = this.rooms.get(code);
+        if (!current) return;
+        const stillThere = [...current.players.entries()].find(([, p]) => p.token === token);
+        if (!stillThere || stillThere[1].connected) return;
+        current.players.delete(stillThere[0]);
+        if (current.players.size === 0) this.rooms.delete(code);
+        this.reconnectTimers.delete(token);
+      }, this.reconnectGraceMs);
+      timer.unref?.();
+      this.reconnectTimers.set(token, timer);
+      return room;
+    }
+    return null;
+  }
   remove(socketId) {
     for (const [code, room] of this.rooms) {
-      if (!room.players.has(socketId)) continue;
+      const player = room.players.get(socketId);
+      if (!player) continue;
+      if (player.token && this.reconnectTimers.has(player.token)) {
+        clearTimeout(this.reconnectTimers.get(player.token));
+        this.reconnectTimers.delete(player.token);
+      }
       room.players.delete(socketId);
       room.proposal = null;
-      if (room.hostId === socketId) room.hostId = room.players.keys().next().value || null;
+      if (room.hostId === socketId) room.hostId = [...room.players.values()].find(p => p.connected)?.id || null;
       if (room.players.size === 0) this.rooms.delete(code);
       return room;
     }
