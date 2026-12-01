@@ -43,7 +43,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), DB_PATH: join(dataDir, "test.sqlite"), TURN_DURATION_MS: "1200" },
     stdio: "ignore"
   });
-  let black, white, reconnected;
+  let black, white, spectator, reconnected;
   try {
     await waitForServer(url + "/health", child);
     black = await connect(url);
@@ -53,10 +53,15 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     const joined = await emitAck(white, "room:join", { code: created.room.code, nickname: "白棋测试" });
     assert.equal(joined.ok, true);
     assert.equal(joined.player.color, "white");
+    spectator = await connect(url);
+    const spectated = await emitAck(spectator, "room:join", { code: created.room.code, nickname: "观战测试" });
+    assert.equal(spectated.ok, true);
+    assert.equal(spectated.player.color, "spectator");
     const chatReceived = new Promise(resolve => white.once("chat:message", resolve));
     assert.equal((await emitAck(black, "chat:message", { text: "仅实时转发" })).ok, true);
     assert.equal((await chatReceived).text, "仅实时转发");
     assert.equal((await emitAck(black, "game:start")).ok, true);
+    assert.equal((await emitAck(spectator, "game:move", { x: 0, y: 0 })).ok, false, "spectators cannot place stones");
     assert.equal((await emitAck(black, "game:move", { x: 7, y: 7 })).ok, true);
     assert.equal((await emitAck(black, "game:move", { x: 8, y: 7 })).ok, false, "same player cannot move twice");
     assert.equal((await emitAck(white, "game:move", { x: 7, y: 7 })).ok, false, "occupied cell must be rejected");
@@ -89,6 +94,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
   } finally {
     black?.disconnect();
     white?.disconnect();
+    spectator?.disconnect();
     reconnected?.disconnect();
     child.kill("SIGTERM");
     await Promise.race([new Promise(resolve => child.once("exit", resolve)), delay(2000)]);
