@@ -34,7 +34,8 @@ export class RoomStore {
     const room = this.get(code);
     if (room.players.size >= this.maxMembers) throw new Error("房间人数已满");
     if ([...room.players.values()].some(p => p.nickname.toLowerCase() === nickname.toLowerCase())) throw new Error("该昵称已在房间内使用");
-    const color = ![...room.players.values()].some(p => p.color === "white") ? "white" : "spectator";
+    const occupiedColors = new Set([...room.players.values()].map(player => player.color));
+    const color = !occupiedColors.has("black") ? "black" : !occupiedColors.has("white") ? "white" : "spectator";
     const player = { id: socketId, token: makeToken(), nickname, color, connected: true };
     room.players.set(socketId, player);
     return { room, player };
