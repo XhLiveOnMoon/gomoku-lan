@@ -186,3 +186,15 @@
 /* QR invite nickname confirmation */
 .invite-join-panel{margin:14px 0;padding:16px;border:1px solid var(--line,#ddd);border-radius:14px;background:rgba(255,255,255,.55)}
 .invite-join-panel p{margin:0 0 10px}.invite-join-panel strong{font-size:1.1em;letter-spacing:.12em}.invite-join-panel button{width:100%}
+
+
+/* Winning five: staggered zoom, recoil and settle instead of holding an enlarged scale. */
+.stone.winning-stone{animation:winner-zoom-recoil 1.05s cubic-bezier(.2,.75,.25,1) var(--win-delay,0ms) both}
+@keyframes winner-zoom-recoil{
+  0%{transform:scale(1);filter:brightness(1);box-shadow:0 0 0 3px #fff,0 0 0 6px #d69b25,0 0 0 9px #332719,0 0 12px 5px #ffd65f}
+  34%{transform:scale(1.28);filter:brightness(1.5);box-shadow:0 0 0 5px #fff,0 0 0 10px #ffcf42,0 0 0 13px #332719,0 0 24px 13px #ffdc70}
+  58%{transform:scale(.94);filter:brightness(1.12)}
+  76%{transform:scale(1.06);filter:brightness(1.25)}
+  100%{transform:scale(1);filter:brightness(1);box-shadow:0 0 0 3px #fff,0 0 0 6px #d69b25,0 0 0 9px #332719,0 0 12px 5px #ffd65f}
+}
+@media(prefers-reduced-motion:reduce){.stone.winning-stone{animation:none;transform:none}}
