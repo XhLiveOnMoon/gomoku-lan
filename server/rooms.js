@@ -50,6 +50,7 @@ export class RoomStore {
     this.reconnectTimers.delete(token);
     room.players.delete(oldId);
     player.id = socketId;
+    player.token = makeToken();
     player.connected = true;
     room.players.set(socketId, player);
     if (!room.hostId) room.hostId = socketId;
