@@ -1,13 +1,15 @@
 export const BOARD_SIZE = 15;
 
 export function createGame() {
-  return { board: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)), turn: "black", moves: [], winner: null, status: "waiting", deadlineAt: null };
+  return { board: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)), turn: "black", moves: [], winner: null, status: "waiting", deadlineAt: null, startedAt: null, saved: false };
 }
 
 export function startGame(game) {
   if (game.status !== "waiting") throw new Error("当前不能开始新对局");
   game.status = "playing";
   game.deadlineAt = Date.now() + 60_000;
+  game.startedAt = Date.now();
+  game.saved = false;
   return game;
 }
 
