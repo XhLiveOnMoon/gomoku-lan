@@ -26,7 +26,7 @@
 <button type="button" id="recordBtn" class="secondary">按住录音</button><small id="recordStatus">最长 60 秒；松开后可试听，再选择发送或取消。</small>
 <div id="voicePreview" hidden><audio id="voicePreviewAudio" controls></audio><div class="actions"><button type="button" id="sendVoice">发送语音</button><button type="button" id="cancelVoice" class="secondary">取消</button></div></div>
 <label class="file-label">或选择语音文件<input id="voiceInput" type="file" accept="audio/webm,audio/ogg,audio/mp4"></label>
-<small>仅临时转发，最大 2 MB；服务端不保存语音文件。</small></div></aside>
+<small>单条最大 2 MB；本机最多暂存 8 条 / 8 MB。超出自动清理最早消息，离房或断线立即清空。服务端不保存语音文件。</small></div></aside>
 </section>
 <div id="replayOverlay" class="replay-overlay" hidden>
   <section class="panel replay-dialog" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
