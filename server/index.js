@@ -119,7 +119,7 @@ io.on("connection", socket => {
     const code = socketsToRooms.get(socket.id);
     if (!code || !rooms.rooms.has(code)) return replyError(ack, new Error("请先加入房间"));
     if (!rateAllowed(socket.id, "voice", 2, 10000)) return replyError(ack, new Error("语音发送过于频繁，请稍后再试"));
-    if (!payload.audio || !["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].includes(payload.mime)) return replyError(ack, new Error("不支持的语音格式"));
+    if (!payload.audio || !["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"].includes(payload.mime)) return replyError(ack, new Error("不支持的语音格式"));
     let data;
     try { data = Buffer.isBuffer(payload.audio) ? payload.audio : Buffer.from(payload.audio); }
     catch { return replyError(ack, new Error("语音数据格式无效")); }
