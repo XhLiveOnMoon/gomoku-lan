@@ -268,3 +268,18 @@ io.on("connection", socket => {
 const port = Number(process.env.PORT || 38473);
 const host = process.env.HOST || "0.0.0.0";
 httpServer.listen(port, host, () => console.log(`gomoku-lan listening on ${host}:${port}`));
+
+let shutdownStarted = false;
+function shutdown() {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  const forceExit = setTimeout(() => process.exit(1), 10_000);
+  forceExit.unref?.();
+  io.close(() => {
+    clearTimeout(forceExit);
+    database.close();
+    process.exit(0);
+  });
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
