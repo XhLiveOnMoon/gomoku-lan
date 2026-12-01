@@ -36,7 +36,7 @@ docker compose up -d --build
 http://<局域网主机IP>:38473
 ```
 
-查看日志：`docker compose logs -f`；停止：`docker compose down`。
+查看日志：`docker compose logs -f`；查看健康状态：`docker compose ps`；停止：`docker compose down`。Compose 已配置 HTTP 健康检查，并以只读根文件系统、非 root 用户和移除 Linux capabilities 的方式运行；SQLite 仅写入专用数据卷。
 
 如启用了主机防火墙，请允许局域网访问 TCP 38473。不要把该端口直接映射到公网。
 
