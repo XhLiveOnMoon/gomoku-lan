@@ -25,4 +25,9 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - run: npm install
+      - name: Validate deployment configuration
+        run: |
+          bash -n scripts/setup-lan-https.sh
+          LAN_IP=192.0.2.10 docker compose config --quiet
+          docker run --rm -e LAN_IP=192.0.2.10 -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - run: npm test
