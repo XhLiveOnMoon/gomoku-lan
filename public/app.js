@@ -128,3 +128,11 @@ $("rematch").onclick=()=>askGameAction("rematch");
 $("resign").onclick=async()=>{if(confirm("确定认输吗？")){const r=await request("game:resign",{});if(!r?.ok)notice(r?.error);}};
 $("respondYes").onclick=async()=>{const r=await request("game:respond",{accepted:true});if(!r?.ok)notice(r?.error);$("respondYes").hidden=$("respondNo").hidden=true;};
 $("respondNo").onclick=async()=>{const r=await request("game:respond",{accepted:false});if(!r?.ok)notice(r?.error);$("respondYes").hidden=$("respondNo").hidden=true;};
+
+setInterval(() => {
+  const deadline = room?.game?.deadlineAt;
+  if (!deadline) { $("countdown").textContent = ""; $("countdown").classList.remove("urgent"); return; }
+  const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  $("countdown").textContent = "剩余 " + seconds + " 秒";
+  $("countdown").classList.toggle("urgent", seconds <= 10);
+}, 250);
