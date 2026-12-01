@@ -60,7 +60,6 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal((await emitAck(black, "game:move", { x: 7, y: 7 })).ok, true);
     assert.equal((await emitAck(black, "game:move", { x: 8, y: 7 })).ok, false, "same player cannot move twice");
     assert.equal((await emitAck(white, "game:move", { x: 7, y: 7 })).ok, false, "occupied cell must be rejected");
-    const moved = { ok: true };
     await delay(50);
     const disconnectedUpdate = new Promise(resolve => white.once("room:update", resolve));
     black.disconnect();
@@ -81,6 +80,11 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal(timedOut.games[0].winner, "black", "the player whose turn did not expire wins");
     assert.equal(timedOut.games[0].blackPlayer, "黑棋测试");
     assert.equal(timedOut.games[0].whitePlayer, "白棋测试");
+    const roomUpdate = new Promise(resolve => white.once("room:update", resolve));
+    assert.equal((await emitAck(reconnected, "room:leave")).ok, true);
+    const afterLeave = await roomUpdate;
+    assert.equal(afterLeave.hostId, white.id);
+    assert.equal(afterLeave.players.some(player => player.nickname === "黑棋测试"), false);
   } finally {
     black?.disconnect();
     white?.disconnect();
