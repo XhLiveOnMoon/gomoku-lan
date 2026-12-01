@@ -2,3 +2,5 @@
 .game-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.danger{background:#a43d35}.game-actions button{padding:8px 11px;font-size:13px}
 
 #countdown{font-variant-numeric:tabular-nums;font-size:13px;color:#68604f}#countdown.urgent{color:#b42318;font-weight:700}
+
+.history{margin-top:20px;border-top:1px solid #eee7dc;padding-top:14px}.history h2{margin-bottom:6px}.history p,.history ol{font-size:13px;color:#665f52}.history li{margin:6px 0}.history details{margin:5px 0 8px 12px}.history summary{cursor:pointer;color:#315d43}.history details ol{columns:2}
