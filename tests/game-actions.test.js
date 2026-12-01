@@ -26,3 +26,9 @@ test("resignation awards win to opponent", () => {
   const r=room(); resignGame(r,"b");
   assert.equal(r.game.status,"finished"); assert.equal(r.game.winner,"white");
 });
+
+test("negotiation is rejected while the opponent is disconnected", () => {
+  const r=room();
+  r.players.get("w").connected=false;
+  assert.throws(()=>requestAction(r,"b","draw"),/对方当前不在线/);
+});
