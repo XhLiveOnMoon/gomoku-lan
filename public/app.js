@@ -174,8 +174,10 @@ function showCelebration(game, winning) {
 }
 function renderGame(game) {
   $("turn").textContent = room?.mode === "ai" && game.status === "playing" && game.turn === "white" ? "AI 正在思考…" : game.status === "finished" ? (game.winner==="draw" ? "双方和棋" : (game.winner==="black"?"黑棋":"白棋")+"获胜") : game.status==="playing" ? (game.turn==="black"?"黑棋":"白棋")+"回合" : "等待房主开始";
-  $("undo").hidden = $("draw").hidden = $("resign").hidden = game.status !== "playing" || !me || me.color === "spectator";
+  $("undo").hidden = $("draw").hidden = room?.mode === "ai" || game.status !== "playing" || !me || me.color === "spectator";
+  $("resign").hidden = game.status !== "playing" || !me || me.color === "spectator";
   $("rematch").hidden = game.status !== "finished" || !me || me.color === "spectator";
+  $("rematch").textContent = room?.mode === "ai" ? "再来一局" : "申请再来一局";
   const board = $("board"); board.replaceChildren();
   const lastMove = game.moves?.length ? game.moves[game.moves.length - 1] : null;
   const winning = winningCells(game); const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
