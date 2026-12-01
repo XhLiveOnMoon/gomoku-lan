@@ -9,12 +9,15 @@ function makeCode() {
 function makeToken() { return randomBytes(32).toString("hex"); }
 
 export class RoomStore {
-  constructor({ maxRooms = 50, maxMembers = 12, reconnectGraceMs = 60_000 } = {}) {
+  constructor({ maxRooms = 50, maxMembers = 12, reconnectGraceMs = 60_000, idleTimeoutMs = 30 * 60_000, onIdle = null } = {}) {
     this.rooms = new Map();
     this.maxRooms = maxRooms;
     this.maxMembers = maxMembers;
     this.reconnectGraceMs = reconnectGraceMs;
     this.reconnectTimers = new Map();
+    this.idleTimeoutMs = idleTimeoutMs;
+    this.onIdle = onIdle;
+    this.idleTimers = new Map();
   }
   create(socketId, nickname) {
     if (this.rooms.size >= this.maxRooms) throw new Error("房间数量已达上限");
@@ -24,6 +27,7 @@ export class RoomStore {
     const player = { id: socketId, token: makeToken(), nickname, color: "black", connected: true };
     room.players.set(socketId, player);
     this.rooms.set(code, room);
+    this.touch(room);
     return { room, player };
   }
   join(code, socketId, nickname) {
@@ -54,13 +58,39 @@ export class RoomStore {
   get(code) {
     const room = this.rooms.get(String(code || "").toUpperCase());
     if (!room) throw new Error("房间不存在或已关闭");
+    this.touch(room);
     return room;
+  }
+  touch(room) {
+    room.lastActivityAt = Date.now();
+    const previous = this.idleTimers.get(room.code);
+    if (previous) clearTimeout(previous);
+    const timer = setTimeout(() => {
+      const current = this.rooms.get(room.code);
+      if (!current) return;
+      if (Date.now() - current.lastActivityAt < this.idleTimeoutMs) {
+        this.touch(current);
+        return;
+      }
+      try { this.onIdle?.(current); } finally {
+        for (const player of current.players.values()) {
+          const reconnectTimer = this.reconnectTimers.get(player.token);
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          this.reconnectTimers.delete(player.token);
+        }
+        this.rooms.delete(room.code);
+        this.idleTimers.delete(room.code);
+      }
+    }, this.idleTimeoutMs);
+    timer.unref?.();
+    this.idleTimers.set(room.code, timer);
   }
   disconnect(socketId) {
     for (const [code, room] of this.rooms) {
       const player = room.players.get(socketId);
       if (!player) continue;
       player.connected = false;
+      this.touch(room);
       room.proposal = null;
       if (room.hostId === socketId) room.hostId = [...room.players.values()].find(p => p.connected)?.id || null;
       const token = player.token;
@@ -90,7 +120,7 @@ export class RoomStore {
       room.players.delete(socketId);
       room.proposal = null;
       if (room.hostId === socketId) room.hostId = [...room.players.values()].find(p => p.connected)?.id || null;
-      if (room.players.size === 0) this.rooms.delete(code);
+      if (room.players.size === 0) { const idleTimer=this.idleTimers.get(code); if(idleTimer)clearTimeout(idleTimer); this.idleTimers.delete(code); this.rooms.delete(code); } else this.touch(room);
       return room;
     }
     return null;
