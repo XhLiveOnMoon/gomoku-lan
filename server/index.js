@@ -33,9 +33,9 @@ io.on("connection", socket => {
     try {
       if (socketsToRooms.has(socket.id)) throw new Error("当前连接已经加入房间");
       if (!nicknameOk(payload.nickname)) throw new Error("昵称长度需为 1 至 20 个字符");
-      const room = rooms.create(socket.id, payload.nickname.trim());
+      const { room, player } = rooms.create(socket.id, payload.nickname.trim());
       socket.join(room.code); socketsToRooms.set(socket.id, room.code);
-      ack?.({ ok: true, room: rooms.snapshot(room) });
+      ack?.({ ok: true, player: { id: player.id, color: player.color }, token: player.token, room: rooms.snapshot(room) });
       io.to(room.code).emit("room:update", rooms.snapshot(room));
     } catch (e) { replyError(ack, e); }
   });
@@ -45,7 +45,17 @@ io.on("connection", socket => {
       if (!nicknameOk(payload.nickname)) throw new Error("昵称长度需为 1 至 20 个字符");
       const { room, player } = rooms.join(payload.code, socket.id, payload.nickname.trim());
       socket.join(room.code); socketsToRooms.set(socket.id, room.code);
-      ack?.({ ok: true, player, room: rooms.snapshot(room) });
+      ack?.({ ok: true, player: { id: player.id, color: player.color }, token: player.token, room: rooms.snapshot(room) });
+      io.to(room.code).emit("room:update", rooms.snapshot(room));
+    } catch (e) { replyError(ack, e); }
+  });
+  socket.on("room:reconnect", (payload = {}, ack) => {
+    try {
+      if (socketsToRooms.has(socket.id)) throw new Error("当前连接已经加入房间");
+      if (typeof payload.token !== "string" || payload.token.length !== 64) throw new Error("重连凭证无效");
+      const { room, player } = rooms.reconnect(payload.code, payload.token, socket.id);
+      socket.join(room.code); socketsToRooms.set(socket.id, room.code);
+      ack?.({ ok: true, player: { id: player.id, color: player.color }, room: rooms.snapshot(room) });
       io.to(room.code).emit("room:update", rooms.snapshot(room));
     } catch (e) { replyError(ack, e); }
   });
@@ -119,7 +129,7 @@ io.on("connection", socket => {
     ack?.({ ok: true });
   });
   socket.on("disconnect", () => {
-    const room = rooms.remove(socket.id);
+    const room = rooms.disconnect(socket.id);
     socketsToRooms.delete(socket.id);
     for (const key of rateLimits.keys()) if (key.startsWith(socket.id + ":")) rateLimits.delete(key);
     if (room) io.to(room.code).emit("room:update", rooms.snapshot(room));
