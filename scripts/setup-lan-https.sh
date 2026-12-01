@@ -59,7 +59,7 @@ if [[ -z "$CADDY_ID" ]]; then
   echo "找不到 Caddy 容器。" >&2
   exit 1
 fi
-ROOT_CERT="$ROOT_DIR/certs/gomoku-lan-root-ca.crt"
+ROOT_CERT="$ROOT_DIR/certs/lan-root-ca.crt"
 docker cp "$CADDY_ID:/data/caddy/pki/authorities/local/root.crt" "$ROOT_CERT"
 chmod 644 "$ROOT_CERT"
 
