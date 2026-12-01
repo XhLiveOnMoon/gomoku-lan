@@ -51,7 +51,7 @@ jobs:
           echo "=== Runner curl ==="
           curl --verbose --fail --show-error --cacert /tmp/gomoku-lan-root-ca.crt --max-time 10 https://127.0.0.1:38474/
           echo "=== Runner OpenSSL ==="
-          printf '' | openssl s_client -connect 127.0.0.1:38474 -servername 127.0.0.1 -verify_return_error -CAfile /tmp/gomoku-lan-root-ca.crt
+          printf '' | openssl s_client -connect 127.0.0.1:38474 -noservername -verify_return_error -CAfile /tmp/gomoku-lan-root-ca.crt
           echo "=== Debian 12 curl (matching deployment family) ==="
           docker run --rm --network host -v /tmp/gomoku-lan-root-ca.crt:/tmp/root.crt:ro debian:12-slim sh -ec '
             apt-get update -qq
