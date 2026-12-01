@@ -108,7 +108,8 @@ function clearChatMessages() {
 function showRoom(data, playerId) {
   room = data; me = data.players.find(p => p.id === (playerId || socket.id)) || me;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
-  $("players").replaceChildren(...data.players.map(p => { const li=document.createElement("li"); li.textContent = p.nickname + " · " + ({black:"黑棋",white:"白棋",spectator:"观战"}[p.color] || "成员") + (p.connected===false?" · 离线":" · 在线") + (p.id===data.hostId?" · 房主":""); return li; }));
+  renderPlayers(data.players, data.game);
+
   renderGame(data.game);
   if (data.proposal) {
     $("proposal").textContent = data.proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[data.proposal.action] || "操作") + "请求";
@@ -120,19 +121,72 @@ function showRoom(data, playerId) {
   }
   $("start").hidden = me?.id !== data.hostId || data.game.status !== "waiting";
 }
+function renderPlayers(players, game) {
+  const colors = ["black", "white"];
+  for (const color of colors) {
+    const player = players.find(p => p.color === color);
+    const card = $(color === "black" ? "blackPlayer" : "whitePlayer");
+    card.replaceChildren();
+    card.classList.toggle("is-turn", game.status === "playing" && game.turn === color);
+    const avatar = document.createElement("span"); avatar.className = "player-avatar " + color;
+    avatar.textContent = String(player?.nickname || (color === "black" ? "黑" : "白")).trim().slice(0,1) || "棋";
+    const info = document.createElement("span"); info.className = "player-info";
+    const name = document.createElement("strong"); name.textContent = player?.nickname || "等待玩家";
+    const meta = document.createElement("small"); meta.textContent = (color === "black" ? "黑棋" : "白棋") + (player ? (player.connected === false ? " · 离线" : " · 在线") : " · 空位");
+    info.append(name, meta); card.append(avatar, info);
+  }
+  $("players").replaceChildren(...players.filter(p => p.color === "spectator").map(p => { const li=document.createElement("li"); li.textContent=p.nickname+" · 观战"+(p.connected===false?" · 离线":" · 在线"); return li; }));
+}
+let celebrationKey = null;
+function winningCells(game) {
+  const last = game.moves?.[game.moves.length - 1];
+  if (!last || !game.winner || game.winner === "draw") return [];
+  const axes = [[1,0],[0,1],[1,1],[1,-1]];
+  for (const [dx,dy] of axes) {
+    const cells = [{x:last.x,y:last.y}];
+    for (const sign of [-1,1]) {
+      let x=last.x+dx*sign, y=last.y+dy*sign;
+      while(x>=0&&y>=0&&x<15&&y<15&&game.board[y][x]===game.winner){cells.push({x,y});x+=dx*sign;y+=dy*sign;}
+    }
+    if(cells.length>=5) return cells;
+  }
+  return [];
+}
+function showCelebration(game, winning) {
+  const key = game.status === "finished" ? `${game.winner}:${game.moves?.length||0}` : null;
+  if (!key) { celebrationKey=null; $("winOverlay").hidden=true; $("confetti").replaceChildren(); return; }
+  if (celebrationKey === key) return;
+  celebrationKey = key;
+  const draw = game.winner === "draw";
+  $("winTitle").textContent = draw ? "平局" : `${game.winner === "black" ? "黑棋" : "白棋"}获胜！`;
+  $("winSubtitle").textContent = draw ? "棋逢对手，再来一局？" : "漂亮的一手，恭喜获胜！";
+  $("winOverlay").hidden = false;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const confetti = $("confetti"); confetti.replaceChildren();
+  if (!draw && !reduce) {
+    for(let i=0;i<14;i++){const bit=document.createElement("i");bit.style.setProperty("--x",`${(i*37)%100}%`);bit.style.setProperty("--delay",`${(i%5)*70}ms`);bit.style.setProperty("--drift",`${((i*19)%80)-40}px`);confetti.append(bit);}
+  }
+  if (winning.length) {
+    $("winSubtitle").textContent = "五子连线 · "+(game.winner === "black" ? "黑棋" : "白棋")+"获胜";
+  }
+}
 function renderGame(game) {
   $("turn").textContent = game.status === "finished" ? (game.winner==="draw" ? "双方和棋" : (game.winner==="black"?"黑棋":"白棋")+"获胜") : game.status==="playing" ? (game.turn==="black"?"黑棋":"白棋")+"回合" : "等待房主开始";
   $("undo").hidden = $("draw").hidden = $("resign").hidden = game.status !== "playing" || !me || me.color === "spectator";
   $("rematch").hidden = game.status !== "finished" || !me || me.color === "spectator";
   const board = $("board"); board.replaceChildren();
   const lastMove = game.moves?.length ? game.moves[game.moves.length - 1] : null;
+  const winning = winningCells(game); const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
+  board.classList.toggle("game-won", game.status === "finished" && game.winner !== "draw");
   for(let y=0;y<15;y++) for(let x=0;x<15;x++) {
     const cell=document.createElement("button"); cell.className="cell"; cell.type="button"; cell.setAttribute("aria-label",`${x+1}列${y+1}行`);
-    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");cell.append(stone);}
+    const color=game.board[y][x]; if(color){const stone=document.createElement("span");stone.className="stone "+color;if(lastMove?.x===x&&lastMove?.y===y)stone.classList.add("last-move");if(winningSet.has(`${x},${y}`))stone.classList.add("winning-stone");cell.append(stone);}
     cell.disabled=!me || me.color==="spectator" || game.status!=="playing" || color!==null || game.turn!==me.color;
     cell.addEventListener("click",async()=>{const r=await request("game:move",{x,y});if(!r?.ok) alert(r?.error||"落子失败");});
     board.append(cell);
   }
+  showCelebration(game, winning);
+  renderPlayers(room?.players || [], game);
 }
 socket.on("room:update", data => { if(room?.code===data.code) showRoom(data); });
 socket.on("game:update", game => { if(room){room.game=game;renderGame(game);$("start").hidden=!(game.status==="waiting" && me?.id===room.hostId);if(game.status==="finished")loadHistory();} });
@@ -152,7 +206,7 @@ function addDanmaku(sender, text) {
   const stage = $("danmakuStage");
   while (stage.children.length >= MAX_DANMAKU_ITEMS) stage.firstElementChild.remove();
   const item = document.createElement("div");
-  const lane = voiceSequence++ % 3;
+  const lane = voiceSequence++ % 2;
   item.className = "danmaku-item lane-" + lane;
   const name = document.createElement("b");
   name.textContent = sender;
@@ -183,15 +237,20 @@ async function playVoiceMessage(item) {
   }
   if (!item.objectUrl) {
     item.objectUrl = URL.createObjectURL(item.blob);
+    item.audio.preload = "auto";
     item.audio.src = item.objectUrl;
   }
   activeVoiceId = item.id;
   try {
-    await item.audio.play();
-    setVoicePlayed(item);
-  } catch {
-    releaseVoiceSource(item);
-    item.status.textContent = "播放失败，请重试";
+    // Call play() directly in the click handler; do not insert load()/await before it on iOS Safari.
+    const playAttempt = item.audio.play();
+    await playAttempt;
+    item.status.textContent = "正在启动播放…";
+  } catch (error) {
+    // Keep the Blob and object URL so a second user tap can retry without losing the message.
+    activeVoiceId = null;
+    item.playButton.textContent = "重试";
+    item.status.textContent = `播放未启动（${error?.name || "错误"}），点击重试`;
   }
 }
 function addVoiceMessage(sender, blob, mime) {
@@ -243,7 +302,9 @@ function addVoiceMessage(sender, blob, mime) {
   audio.hidden = true;
   const item = {id, sender, blob, mime, size:blob.size, played:false, element:card, audio, playButton:play, status, objectUrl:null};
   play.addEventListener("click", () => playVoiceMessage(item));
-  audio.addEventListener("play", () => { play.textContent = "暂停"; status.textContent = "正在播放"; setVoicePlayed(item); });
+  audio.addEventListener("play", () => { play.textContent = "暂停"; status.textContent = "正在启动…"; });
+  audio.addEventListener("playing", () => { play.textContent = "暂停"; status.textContent = "正在播放"; setVoicePlayed(item); });
+  audio.addEventListener("waiting", () => { if (voiceMessages.has(id)) status.textContent = "音频缓冲中…"; });
   audio.addEventListener("pause", () => { if (voiceMessages.has(id) && !audio.ended) { play.textContent = "继续"; status.textContent = "已暂停"; } });
   audio.addEventListener("ended", () => {
     play.textContent = "重播";
@@ -251,8 +312,10 @@ function addVoiceMessage(sender, blob, mime) {
     releaseVoiceSource(item);
   });
   audio.addEventListener("error", () => {
-    releaseVoiceSource(item);
-    status.textContent = "音频无法播放，请检查格式";
+    if (!voiceMessages.has(id)) return;
+    activeVoiceId = null;
+    play.textContent = "重试";
+    status.textContent = `音频加载失败（代码 ${audio.error?.code || "未知"}），语音仍保留，可重试`;
   });
   audio.addEventListener("loadedmetadata", () => {
     if (Number.isFinite(audio.duration)) duration.textContent = `${Math.ceil(audio.duration)} 秒`;
