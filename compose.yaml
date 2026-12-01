@@ -1,0 +1,15 @@
+services:
+  gomoku:
+    build: .
+    container_name: gomoku-lan
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      MAX_ROOMS: 50
+      MAX_ROOM_MEMBERS: 12
+    ports:
+      - "3000:3000"
+    init: true
+    security_opt:
+      - no-new-privileges:true
