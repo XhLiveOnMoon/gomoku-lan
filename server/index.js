@@ -26,6 +26,7 @@ function scheduleTurnTimeout(code, game) {
     room.game.status = "finished";
     room.game.winner = room.game.turn === "black" ? "white" : "black";
     room.game.deadlineAt = null;
+    room.proposal = null;
     turnTimeouts.delete(code);
     io.to(code).emit("game:update", room.game);
   }, Math.max(0, expectedDeadline - Date.now()));
