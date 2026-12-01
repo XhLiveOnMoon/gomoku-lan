@@ -100,7 +100,12 @@ export class RoomStore {
         const stillThere = [...current.players.entries()].find(([, p]) => p.token === token);
         if (!stillThere || stillThere[1].connected) return;
         current.players.delete(stillThere[0]);
-        if (current.players.size === 0) this.rooms.delete(code);
+        if (current.players.size === 0) {
+          const idleTimer = this.idleTimers.get(code);
+          if (idleTimer) clearTimeout(idleTimer);
+          this.idleTimers.delete(code);
+          this.rooms.delete(code);
+        } else this.touch(current);
         this.reconnectTimers.delete(token);
       }, this.reconnectGraceMs);
       timer.unref?.();
