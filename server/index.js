@@ -10,7 +10,7 @@ app.disable("x-powered-by");
 app.use(express.static(new URL("../public", import.meta.url).pathname));
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 const httpServer = createServer(app);
-const io = new Server(httpServer, { maxHttpBufferSize: 2 * 1024 * 1024, cors: { origin: false } });
+const io = new Server(httpServer, { maxHttpBufferSize: 3 * 1024 * 1024, cors: { origin: false } });
 const rooms = new RoomStore({ maxRooms: Number(process.env.MAX_ROOMS || 50), maxMembers: Number(process.env.MAX_ROOM_MEMBERS || 12) });
 const socketsToRooms = new Map();
 const rateLimits = new Map();
