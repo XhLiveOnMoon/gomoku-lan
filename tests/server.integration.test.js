@@ -45,8 +45,10 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     const moved = await emitAck(black, "game:move", { x: 7, y: 7 });
     assert.equal(moved.ok, true);
     await delay(50);
+    const disconnectedUpdate = new Promise(resolve => white.once("room:update", resolve));
     black.disconnect();
-    await delay(150);
+    const roomAfterDisconnect = await Promise.race([disconnectedUpdate, delay(2000).then(() => null)]);
+    assert.ok(roomAfterDisconnect?.players.some(player => player.nickname === "黑棋测试" && player.connected === false));
     reconnected = await connect(url);
     const restored = await emitAck(reconnected, "room:reconnect", { code: created.room.code, token: created.token });
     assert.equal(restored.ok, true);
