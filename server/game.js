@@ -1,4 +1,5 @@
 export const BOARD_SIZE = 15;
+export const TURN_DURATION_MS = Math.max(100, Number(process.env.TURN_DURATION_MS || 60_000));
 
 export function createGame() {
   return { board: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)), turn: "black", moves: [], winner: null, status: "waiting", deadlineAt: null, startedAt: null, saved: false };
@@ -7,7 +8,7 @@ export function createGame() {
 export function startGame(game) {
   if (game.status !== "waiting") throw new Error("当前不能开始新对局");
   game.status = "playing";
-  game.deadlineAt = Date.now() + 60_000;
+  game.deadlineAt = Date.now() + TURN_DURATION_MS;
   game.startedAt = Date.now();
   game.saved = false;
   return game;
@@ -27,7 +28,7 @@ export function placeStone(game, x, y, color = game.turn) {
     game.deadlineAt = null;
   } else {
     game.turn = color === "black" ? "white" : "black";
-    game.deadlineAt = Date.now() + 60_000;
+    game.deadlineAt = Date.now() + TURN_DURATION_MS;
   }
   return { move, game };
 }
