@@ -96,6 +96,6 @@ export class RoomStore {
     return null;
   }
   snapshot(room) {
-    return { code: room.code, hostId: room.hostId, players: [...room.players.values()].map(p => ({ id: p.id, nickname: p.nickname, color: p.color, connected: p.connected })), game: room.game };
+    return { code: room.code, hostId: room.hostId, players: [...room.players.values()].map(p => ({ id: p.id, nickname: p.nickname, color: p.color, connected: p.connected })), game: room.game, proposal: room.proposal ? { ...room.proposal, nickname: room.players.get(room.proposal.from)?.nickname || "玩家" } : null };
   }
 }
