@@ -46,10 +46,19 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), DB_PATH: join(dataDir, "test.sqlite"), TURN_DURATION_MS: "1200" },
     stdio: "ignore"
   });
-  let black, white, spectator, reconnected;
+  let black, white, spectator, reconnected, solo;
   try {
     await waitForServer(url + "/health", child);
     await assert.rejects(connect(url, { extraHeaders: { Origin: "https://evil.example" } }));
+    solo = await connect(url);
+    const soloRoom = await emitAck(solo, "room:create", { nickname: "单人语音测试" });
+    assert.equal(soloRoom.ok, true);
+    let soloReceivedEcho = false;
+    solo.on("chat:voice", () => { soloReceivedEcho = true; });
+    const soloVoice = await emitAck(solo, "chat:voice", { mime: "audio/mp4", audio: Buffer.from([1, 2, 3, 4]) });
+    assert.equal(soloVoice.ok, true, "a voice message must be accepted in a one-person room");
+    await delay(50);
+    assert.equal(soloReceivedEcho, false, "the sender renders its own message locally; the server does not echo it");
     black = await connect(url);
     white = await connect(url);
     const created = await emitAck(black, "room:create", { nickname: "黑棋测试" });
@@ -104,6 +113,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal(allGames.games.length, 2, "the forfeited match is also persisted");
     assert.equal(allGames.games[0].winner, "white");
   } finally {
+    solo?.disconnect();
     black?.disconnect();
     white?.disconnect();
     spectator?.disconnect();
