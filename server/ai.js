@@ -30,8 +30,6 @@ function winningMoves(board,color){
 }
 export function analyzePosition(board){
   const black=bestThreat(board,"black"),white=bestThreat(board,"white");
-  if(black>=WEIGHTS.five)return {black:99.9,white:0.1,score:100};
-  if(white>=WEIGHTS.five)return {black:0.1,white:99.9,score:-100};
   // Keep heuristic estimates deliberately conservative: a four-in-a-row is a threat,
   // not a near-certain win until the opponent's reply is considered.
   const advantage=Math.max(-1.35,Math.min(1.35,(black-white)/14_000_000));
