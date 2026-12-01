@@ -22,7 +22,7 @@ test("AI blocks an opponent's immediate five-in-a-row threat",()=>{
   const board=empty();
   for(let x=3;x<7;x++)board[7][x]="black";
   const move=chooseMove(board,"white","expert");
-  assert.deepEqual(move,{x:7,y:7});
+  assert.ok((move.x===2||move.x===7)&&move.y===7);
 });
 
 test("position evaluation is complementary and bounded",()=>{
