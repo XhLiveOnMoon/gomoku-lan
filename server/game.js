@@ -1,12 +1,13 @@
 export const BOARD_SIZE = 15;
 
 export function createGame() {
-  return { board: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)), turn: "black", moves: [], winner: null, status: "waiting" };
+  return { board: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)), turn: "black", moves: [], winner: null, status: "waiting", deadlineAt: null };
 }
 
 export function startGame(game) {
   if (game.status === "playing") throw new Error("对局已经开始");
   game.status = "playing";
+  game.deadlineAt = Date.now() + 60_000;
   return game;
 }
 
@@ -21,8 +22,10 @@ export function placeStone(game, x, y, color = game.turn) {
   if (hasFive(game.board, x, y, color)) {
     game.winner = color;
     game.status = "finished";
+    game.deadlineAt = null;
   } else {
     game.turn = color === "black" ? "white" : "black";
+    game.deadlineAt = Date.now() + 60_000;
   }
   return { move, game };
 }
