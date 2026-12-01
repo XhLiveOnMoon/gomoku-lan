@@ -12,6 +12,7 @@ socket.on("connect", async () => {
     if (wasDisconnected) clearChatMessages();
     const result = await request("room:reconnect", { code, token });
     if (result?.ok) {
+      if (result.token) localStorage.setItem("gomokuReconnectToken", result.token);
       showRoom(result.room, result.player.id);
       $("proposal").textContent = wasDisconnected ? "已重新连接，棋局已恢复；历史聊天消息不予保留。" : "";
     } else {
