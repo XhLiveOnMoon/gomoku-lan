@@ -3,6 +3,20 @@
     local_certs
 }
 
+:38473 {
+    @root path /lan-root-ca.crt
+    handle @root {
+        rewrite * /root.crt
+        root * /data/caddy/pki/authorities/local
+        header Content-Type application/x-x509-ca-cert
+        header Content-Disposition "attachment; filename=gomoku-lan-root-ca.crt"
+        file_server
+    }
+    handle {
+        respond "Not Found" 404
+    }
+}
+
 https://{$LAN_IP}:38474 {
     reverse_proxy gomoku:38473
 }
