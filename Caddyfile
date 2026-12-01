@@ -1,3 +1,7 @@
+{
+	debug
+}
+
 :38473 {
 	@root path /lan-root-ca.crt
 	handle @root {
