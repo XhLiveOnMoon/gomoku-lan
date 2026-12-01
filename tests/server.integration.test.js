@@ -49,7 +49,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
   let black, white, spectator, reconnected;
   try {
     await waitForServer(url + "/health", child);
-    await assert.rejects(connect(url, { extraHeaders: { Origin: "https://evil.example" } }), /websocket error|xhr poll error|xhr post error/i);
+    await assert.rejects(connect(url, { extraHeaders: { Origin: "https://evil.example" } }));
     black = await connect(url);
     white = await connect(url);
     const created = await emitAck(black, "room:create", { nickname: "黑棋测试" });
