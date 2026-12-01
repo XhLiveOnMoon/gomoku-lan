@@ -2,7 +2,7 @@ import express from "express";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { RoomStore } from "./rooms.js";
-import { placeStone, startGame } from "./game.js";
+import { createGame, placeStone, startGame } from "./game.js";
 import { requestAction, respondAction, resignGame } from "./game-actions.js";
 import { GameDatabase } from "./database.js";
 import { analyzePosition, chooseMove } from "./ai.js";
@@ -205,6 +205,12 @@ io.on("connection", socket => {
       const code = socketsToRooms.get(socket.id); if (!code) throw new Error("请先加入房间");
       const room = rooms.get(code);
       if (expireTurnIfDue(code, room)) throw new Error("当前回合已超时，对局结束");
+      if (room.mode === "ai" && payload.action === "rematch") {
+        if (room.game.status !== "finished") throw new Error("本局尚未结束");
+        room.game = createGame(); startGame(room.game); updatePositionAnalysis(room.game); scheduleTurnTimeout(code, room.game);
+        io.to(code).emit("game:update", room.game); ack?.({ ok: true }); return;
+      }
+      if (room.mode === "ai" && ["undo","draw"].includes(payload.action)) throw new Error("人机对局暂不支持悔棋或和棋协商");
       const proposal = requestAction(room, socket.id, payload.action);
       io.to(code).emit("game:proposal", proposal);
       ack?.({ ok: true });
