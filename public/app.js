@@ -224,8 +224,26 @@ $("leave").onclick=async()=>{
 };
 $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value;if(!text.trim())return;const r=await request("chat:message",{text});if(r?.ok)$("chatInput").value="";else notice(r?.error);};
 $("voiceInput").onchange=e=>{const file=e.target.files[0];if(file)prepareVoice(file,file.type);e.target.value="";};
-$("recordBtn").addEventListener("pointerdown",e=>{e.preventDefault();recordPointerHeld=true;beginRecording();});
-["pointerup","pointercancel","pointerleave"].forEach(event=>$("recordBtn").addEventListener(event,()=>{recordPointerHeld=false;stopRecording();}));
+const recordButton = $("recordBtn");
+recordButton.addEventListener("contextmenu", event => event.preventDefault());
+recordButton.addEventListener("selectstart", event => event.preventDefault());
+recordButton.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  event.preventDefault();
+  recordPointerHeld = true;
+  try { recordButton.setPointerCapture(event.pointerId); } catch {}
+  beginRecording();
+});
+const finishRecordingPress = event => {
+  if (!recordPointerHeld) return;
+  recordPointerHeld = false;
+  stopRecording();
+  if (event && recordButton.hasPointerCapture?.(event.pointerId)) {
+    try { recordButton.releasePointerCapture(event.pointerId); } catch {}
+  }
+};
+recordButton.addEventListener("pointerup", finishRecordingPress);
+recordButton.addEventListener("pointercancel", finishRecordingPress);
 $("sendVoice").onclick=sendPendingVoice;
 $("cancelVoice").onclick=()=>{clearVoicePreview();$("recordStatus").textContent="已取消语音。";};
 
