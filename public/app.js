@@ -3,7 +3,6 @@ const $ = id => document.getElementById(id);
 let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordPointerHeld = false;
 const voiceObjectUrls = new Set();
-let discardCurrentRecording = false;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   loadHistory();
@@ -29,7 +28,7 @@ socket.on("disconnect", () => {
   clearChatMessages();
   clearVoicePreview();
   recordPointerHeld = false;
-  discardCurrentRecording = true;
+  if (recorder) recorder.discardOnStop = true;
   stopRecording();
   $("proposal").textContent = "连接已断开，待处理的协商请求已失效。";
   $("respondYes").hidden = $("respondNo").hidden = true;
@@ -103,9 +102,10 @@ function addVoiceMessage(sender, blob, mime) {
   voiceObjectUrls.add(url);const release=()=>{URL.revokeObjectURL(url);voiceObjectUrls.delete(url);};audio.addEventListener("ended",release,{once:true});audio.addEventListener("error",release,{once:true});p.append(b,audio);$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;
 }
 function clearVoicePreview() {
+  const previewAudio=$("voicePreviewAudio");previewAudio.pause();previewAudio.removeAttribute("src");previewAudio.load();
   if(previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
   previewObjectUrl=null;pendingVoiceBlob=null;pendingVoiceMime="";
-  $("voicePreview").hidden=true;$("voicePreviewAudio").removeAttribute("src");
+  $("voicePreview").hidden=true;
 }
 async function sendPendingVoice() {
   if(!pendingVoiceBlob)return;
@@ -125,26 +125,33 @@ async function beginRecording() {
   if(recorder?.state==="recording")return;
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){notice("当前浏览器不支持网页录音");return;}
   if(!window.isSecureContext&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"){$("recordStatus").textContent="浏览器要求 HTTPS 才能使用麦克风，请配置局域网 HTTPS。";return;}
+  let stream;
   try {
-    discardCurrentRecording=false;
-    recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(!recordPointerHeld||!socket.connected){stream.getTracks().forEach(track=>track.stop());return;}
+    recordingStream=stream;
     const candidates=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"];
     const mime=candidates.find(type=>MediaRecorder.isTypeSupported(type));
-    recorder=mime?new MediaRecorder(recordingStream,{mimeType:mime}):new MediaRecorder(recordingStream);
-    voiceChunks=[];recorder.ondataavailable=e=>{if(e.data?.size)voiceChunks.push(e.data);};
-    recorder.onstop=()=>{
-      const blob=new Blob(voiceChunks,{type:recorder.mimeType||mime||"audio/webm"});
-      recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;
-      if(blob.size&&!discardCurrentRecording)prepareVoice(blob,blob.type);
-      discardCurrentRecording=false;
+    const activeRecorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+    const chunks=[];
+    activeRecorder.discardOnStop=false;
+    recorder=activeRecorder;
+    activeRecorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+    activeRecorder.onstop=()=>{
+      const blob=new Blob(chunks,{type:activeRecorder.mimeType||mime||"audio/webm"});
+      stream.getTracks().forEach(track=>track.stop());
+      if(recordingStream===stream)recordingStream=null;
+      if(blob.size&&!activeRecorder.discardOnStop)prepareVoice(blob,blob.type);
+      if(recorder===activeRecorder)recorder=null;
       $("recordBtn").textContent="按住录音";
     };
-    recorder.start(250);$("recordBtn").textContent="正在录音…松开发送预览";
+    activeRecorder.start(250);$("recordBtn").textContent="正在录音…松开发送预览";
     $("recordStatus").textContent="正在录音，最长 60 秒。";
     maxRecordTimer=setTimeout(stopRecording,60000);
     if(!recordPointerHeld) stopRecording();
   } catch(error) {
-    recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;
+    stream?.getTracks().forEach(track=>track.stop());
+    if(recordingStream===stream)recordingStream=null;
     $("recordStatus").textContent="无法访问麦克风："+(error.message||"请检查浏览器权限");
   }
 }
