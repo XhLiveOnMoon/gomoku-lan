@@ -10,6 +10,7 @@ services:
       DB_PATH: /data/gomoku.sqlite
       MAX_ROOMS: 50
       MAX_ROOM_MEMBERS: 12
+      ROOM_IDLE_TIMEOUT_MS: 1800000
     ports:
       - "38473:38473"
     volumes:
