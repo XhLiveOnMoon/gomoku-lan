@@ -40,7 +40,7 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
   const dataDir = mkdtempSync(join(tmpdir(), "gomoku-integration-"));
   const child = spawn(process.execPath, ["server/index.js"], {
     cwd: process.cwd(),
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), DB_PATH: join(dataDir, "test.sqlite") },
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), DB_PATH: join(dataDir, "test.sqlite"), TURN_DURATION_MS: "1200" },
     stdio: "ignore"
   });
   let black, white, reconnected;
@@ -75,6 +75,12 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     reconnected.on("chat:message", () => { replayedChat = true; });
     await delay(150);
     assert.equal(replayedChat, false, "chat history must not replay after reconnect");
+    await delay(1200);
+    const timedOut = await (await fetch(url + "/api/history?limit=5")).json();
+    assert.equal(timedOut.games.length, 1, "timed-out match should be persisted");
+    assert.equal(timedOut.games[0].winner, "black", "the player whose turn did not expire wins");
+    assert.equal(timedOut.games[0].blackPlayer, "黑棋测试");
+    assert.equal(timedOut.games[0].whitePlayer, "白棋测试");
   } finally {
     black?.disconnect();
     white?.disconnect();
