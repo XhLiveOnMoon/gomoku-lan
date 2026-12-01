@@ -112,11 +112,24 @@ socket.on("game:proposal-result", result => {
 });
 socket.on("chat:message", m => addMessage(m.sender,m.text));
 socket.on("chat:voice", m => addVoiceMessage(m.sender, new Blob([m.audio], {type:m.mime}), m.mime));
-function addMessage(sender,text){const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";p.append(b,document.createTextNode(text));$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;}
+function appendChatMessage(element) {
+  const container = $("messages");
+  container.append(element);
+  while (container.children.length > 100) {
+    const oldest = container.firstElementChild;
+    const audio = oldest.querySelector("audio");
+    if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
+    const url = oldest.dataset.objectUrl;
+    if (url) { URL.revokeObjectURL(url); voiceObjectUrls.delete(url); }
+    oldest.remove();
+  }
+  container.scrollTop = container.scrollHeight;
+}
+function addMessage(sender,text){const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";p.append(b,document.createTextNode(text));appendChatMessage(p);}
 function addVoiceMessage(sender, blob, mime) {
   const p=document.createElement("p");p.className="message";const b=document.createElement("b");b.textContent=sender+": ";
   const audio=document.createElement("audio");audio.controls=true;const url=URL.createObjectURL(blob);audio.src=url;
-  voiceObjectUrls.add(url);const release=()=>{URL.revokeObjectURL(url);voiceObjectUrls.delete(url);};audio.addEventListener("ended",release,{once:true});audio.addEventListener("error",release,{once:true});p.append(b,audio);$("messages").append(p);$("messages").scrollTop=$("messages").scrollHeight;
+  voiceObjectUrls.add(url);p.dataset.objectUrl=url;const release=()=>{URL.revokeObjectURL(url);voiceObjectUrls.delete(url);delete p.dataset.objectUrl;};audio.addEventListener("ended",release,{once:true});audio.addEventListener("error",release,{once:true});p.append(b,audio);appendChatMessage(p);
 }
 function clearVoicePreview() {
   const previewAudio=$("voicePreviewAudio");previewAudio.pause();previewAudio.removeAttribute("src");previewAudio.load();
