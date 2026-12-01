@@ -1,5 +1,13 @@
 const socket = io();
 const $ = id => document.getElementById(id);
+const inviteParams = new URLSearchParams(window.location.search);
+let pendingInviteCode = (inviteParams.get("room") || "").trim().toUpperCase();
+if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(pendingInviteCode)) pendingInviteCode = "";
+if (pendingInviteCode) {
+  inviteParams.delete("room");
+  const cleanQuery = inviteParams.toString();
+  window.history.replaceState(null, "", window.location.pathname + (cleanQuery ? "?" + cleanQuery : "") + window.location.hash);
+}
 let room = null, me = null, wasDisconnected = false;
 let recorder = null, recordingStream = null, voiceChunks = [], pendingVoiceBlob = null, pendingVoiceMime = "", previewObjectUrl = null, maxRecordTimer = null, recordingUiTimer = null, recordPointerHeld = false;
 const MAX_DANMAKU_ITEMS = 24;
@@ -13,6 +21,27 @@ let replayGame = null, replayIndex = 0, replayTimer = null;
 socket.on("connect", async () => {
   $("connection").textContent = "已连接";
   loadHistory();
+  if (pendingInviteCode) {
+    const code = pendingInviteCode;
+    pendingInviteCode = "";
+    let nickname = $("nickname").value.trim() || "棋手";
+    let result = await request("room:join", { code, nickname });
+    if (!result?.ok && String(result?.error || "").includes("昵称已在房间内使用")) {
+      nickname = `${nickname}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      $("nickname").value = nickname;
+      result = await request("room:join", { code, nickname });
+    }
+    if (result?.ok) {
+      localStorage.setItem("gomokuRoomCode", result.room.code);
+      localStorage.setItem("gomokuReconnectToken", result.token);
+      showRoom(result.room, result.player.id);
+      notice("");
+    } else {
+      notice("扫码加入失败：" + (result?.error || "请确认房间仍然开放"));
+    }
+    wasDisconnected = false;
+    return;
+  }
   const code = localStorage.getItem("gomokuRoomCode");
   const token = localStorage.getItem("gomokuReconnectToken");
   if (code && token) {
@@ -106,7 +135,9 @@ function clearChatMessages() {
   clearVoiceMessages();
 }
 function showRoom(data, playerId) {
-  room = data; me = data.players.find(p => p.id === (playerId || socket.id)) || me;
+  room = data;
+  const localId = playerId || socket.id;
+  me = data.players.find(p => p.id === localId) || data.players.find(p => p.id === me?.id) || null;
   $("lobby").hidden = true; $("game").hidden = false; $("code").textContent = data.code;
   const aiRoomInfo = $("aiRoomInfo");
   aiRoomInfo.hidden = data.mode !== "ai";
@@ -127,7 +158,26 @@ function showRoom(data, playerId) {
     $("proposal").textContent = "";
     $("respondYes").hidden = $("respondNo").hidden = true;
   }
-  $("start").hidden = me?.id !== data.hostId || data.game.status !== "waiting";
+  updateRoomControls();
+}
+function updateRoomControls() {
+  const isHost = Boolean(room && me && room.hostId === me.id);
+  const waiting = room?.game?.status === "waiting";
+  const players = room?.players || [];
+  const bothPlayersOnline = ["black", "white"].every(color => players.some(player => player.color === color && player.connected));
+  $("start").hidden = !(isHost && waiting);
+  $("start").disabled = !(isHost && waiting && bothPlayersOnline);
+  const hasWhiteSeat = players.some(player => player.color === "white");
+  const showQr = Boolean(isHost && waiting && room?.mode === "pvp" && !hasWhiteSeat);
+  $("roomQrPanel").hidden = !showQr;
+  const qr = $("roomQr");
+  if (showQr && qr.dataset.roomCode !== room.code) {
+    qr.dataset.roomCode = room.code;
+    qr.src = `/api/room-qr/${encodeURIComponent(room.code)}`;
+  } else if (!showQr) {
+    qr.removeAttribute("src");
+    qr.dataset.roomCode = "";
+  }
 }
 function renderPlayers(players, game) {
   const colors = ["black", "white"];
@@ -166,13 +216,13 @@ function showCelebration(game, winning) {
   if (celebrationKey === key) return;
   celebrationKey = key;
   const draw = game.winner === "draw";
-  const aiNeutralEnd = room?.mode === "ai" && !draw && (game.winner !== me?.color || winning.length === 0);
-  $("winTitle").textContent = aiNeutralEnd ? "本局结束" : draw ? "平局" : `${game.winner === "black" ? "黑棋" : "白棋"}获胜！`;
-  $("winSubtitle").textContent = aiNeutralEnd ? `本局结果：${game.winner === "black" ? "黑棋" : "白棋"}获胜` : draw ? "棋逢对手，再来一局？" : "漂亮的一手，恭喜获胜！";
+  const localNeutralEnd = !draw && game.winner !== me?.color;
+  $("winTitle").textContent = localNeutralEnd ? "本局结束" : draw ? "平局" : `${game.winner === "black" ? "黑棋" : "白棋"}获胜！`;
+  $("winSubtitle").textContent = localNeutralEnd ? `本局结果：${game.winner === "black" ? "黑棋" : "白棋"}获胜` : draw ? "棋逢对手，再来一局？" : winning.length ? "漂亮的一手，恭喜获胜！" : "对手认输或超时，恭喜获胜！";
   $("winOverlay").hidden = false;
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const confetti = $("confetti"); confetti.replaceChildren();
-  if (!draw && !aiNeutralEnd && !reduce) {
+  if (!draw && !localNeutralEnd && !reduce) {
     for(let i=0;i<14;i++){const bit=document.createElement("i");bit.style.setProperty("--x",`${(i*37)%100}%`);bit.style.setProperty("--delay",`${(i%5)*70}ms`);bit.style.setProperty("--drift",`${((i*19)%80)-40}px`);confetti.append(bit);}
   }
   if (winning.length) $("winSubtitle").textContent = "五子连线 · "+(game.winner === "black" ? "黑棋" : "白棋")+"获胜";
@@ -186,8 +236,8 @@ function renderGame(game) {
   const board = $("board"); board.replaceChildren();
   const lastMove = game.moves?.length ? game.moves[game.moves.length - 1] : null;
   const candidateWinning = winningCells(game);
-  const aiNeutralEnd = room?.mode === "ai" && game.status === "finished" && game.winner !== "draw" && (game.winner !== me?.color || candidateWinning.length === 0);
-  const winning = aiNeutralEnd ? [] : candidateWinning; const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
+  const localNeutralEnd = game.status === "finished" && game.winner !== "draw" && game.winner !== me?.color;
+  const winning = localNeutralEnd ? [] : candidateWinning; const winningSet = new Set(winning.map(p=>`${p.x},${p.y}`));
   board.classList.toggle("game-won", game.status === "finished" && game.winner !== "draw" && winning.length > 0);
   for(let y=0;y<15;y++) for(let x=0;x<15;x++) {
     const cell=document.createElement("button"); cell.className="cell"; cell.type="button"; cell.setAttribute("aria-label",`${x+1}列${y+1}行`);
@@ -199,9 +249,10 @@ function renderGame(game) {
   showCelebration(game, winning);
   renderPlayers(room?.players || [], game);
   renderAnalysis(game);
+  updateRoomControls();
 }
 socket.on("room:update", data => { if(room?.code===data.code) showRoom(data); });
-socket.on("game:update", game => { if(room){room.game=game;renderGame(game);$("start").hidden=!(game.status==="waiting" && me?.id===room.hostId);if(game.status==="finished" && room.mode !== "ai")loadHistory();} });
+socket.on("game:update", game => { if(room){room.game=game;renderGame(game);updateRoomControls();if(game.status==="finished" && room.mode !== "ai")loadHistory();} });
 socket.on("game:proposal", proposal => {
   $("proposal").textContent = proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[proposal.action] || "操作") + "请求";
   const canRespond = proposal.from !== socket.id;

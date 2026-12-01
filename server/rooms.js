@@ -9,7 +9,7 @@ function makeCode() {
 function makeToken() { return randomBytes(32).toString("hex"); }
 
 export class RoomStore {
-  constructor({ maxRooms = 50, maxMembers = 12, reconnectGraceMs = 60_000, idleTimeoutMs = 30 * 60_000, onIdle = null } = {}) {
+  constructor({ maxRooms = 50, maxMembers = 12, reconnectGraceMs = 60_000, idleTimeoutMs = 30 * 60_000, onIdle = null, onPlayerExpired = null } = {}) {
     this.rooms = new Map();
     this.maxRooms = maxRooms;
     this.maxMembers = maxMembers;
@@ -17,6 +17,7 @@ export class RoomStore {
     this.reconnectTimers = new Map();
     this.idleTimeoutMs = Number.isFinite(idleTimeoutMs) && idleTimeoutMs > 0 ? idleTimeoutMs : 30 * 60_000;
     this.onIdle = onIdle;
+    this.onPlayerExpired = onPlayerExpired;
     this.idleTimers = new Map();
   }
   create(socketId, nickname, options = {}) {
@@ -64,7 +65,7 @@ export class RoomStore {
     player.token = makeToken();
     player.connected = true;
     room.players.set(socketId, player);
-    if (!room.hostId) room.hostId = socketId;
+    if (room.hostId === oldId || !room.hostId) room.hostId = socketId;
     return { room, player };
   }
   get(code) {
@@ -104,7 +105,6 @@ export class RoomStore {
       player.connected = false;
       this.touch(room);
       room.proposal = null;
-      if (room.hostId === socketId) room.hostId = [...room.players.values()].find(p => p.connected && !p.isAI)?.id || null;
       const token = player.token;
       const timer = setTimeout(() => {
         const current = this.rooms.get(code);
@@ -112,6 +112,7 @@ export class RoomStore {
         const stillThere = [...current.players.entries()].find(([, p]) => p.token === token);
         if (!stillThere || stillThere[1].connected) return;
         current.players.delete(stillThere[0]);
+        if (current.hostId === stillThere[0]) current.hostId = [...current.players.values()].find(p => p.connected && !p.isAI)?.id || null;
         if (current.mode === "ai") {
           const idleTimer=this.idleTimers.get(code); if(idleTimer)clearTimeout(idleTimer);
           this.idleTimers.delete(code); this.rooms.delete(code); this.reconnectTimers.delete(token); return;
@@ -121,7 +122,7 @@ export class RoomStore {
           if (idleTimer) clearTimeout(idleTimer);
           this.idleTimers.delete(code);
           this.rooms.delete(code);
-        } else this.touch(current);
+        } else { this.touch(current); this.onPlayerExpired?.(current); }
         this.reconnectTimers.delete(token);
       }, this.reconnectGraceMs);
       timer.unref?.();

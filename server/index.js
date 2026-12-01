@@ -1,4 +1,5 @@
 import express from "express";
+import QRCode from "qrcode";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { RoomStore } from "./rooms.js";
@@ -45,6 +46,26 @@ const rooms = new RoomStore({
     const timer = turnTimeouts.get(room.code);
     if (timer) clearTimeout(timer);
     turnTimeouts.delete(room.code);
+  },
+  onPlayerExpired: room => io.to(room.code).emit("room:update", rooms.snapshot(room))
+});
+app.get("/api/room-qr/:code", async (req, res) => {
+  const code = String(req.params.code || "").toUpperCase();
+  if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)) return res.status(400).type("text").send("Invalid room code");
+  const room = rooms.rooms.get(code);
+  const hasWhiteSeat = room && [...room.players.values()].some(player => player.color === "white");
+  if (!room || room.mode !== "pvp" || room.game.status !== "waiting" || hasWhiteSeat) return res.status(404).type("text").send("Room is not accepting a player");
+  try {
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+    const protocol = forwardedProto === "https" ? "https" : "http";
+    const host = req.get("host");
+    if (!host || /[\r\n]/.test(host)) return res.sendStatus(400);
+    const joinUrl = `${protocol}://${host}/?room=${code}`;
+    const svg = await QRCode.toString(joinUrl, { type: "svg", errorCorrectionLevel: "M", margin: 2, width: 240 });
+    res.set("Cache-Control", "no-store").type("image/svg+xml").send(svg);
+  } catch (error) {
+    console.error("Room QR generation failed:", error.message);
+    res.sendStatus(500);
   }
 });
 const socketsToRooms = new Map();
