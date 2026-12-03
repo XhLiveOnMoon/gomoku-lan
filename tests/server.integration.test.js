@@ -96,7 +96,10 @@ test("Socket.IO room, authoritative moves and reconnect integration", async () =
     assert.equal((await emitAck(spectator, "game:move", { x: 0, y: 0 })).ok, false, "spectators cannot place stones");
     assert.equal((await emitAck(black, "game:move", { x: 7, y: 7 })).ok, true);
     assert.equal((await emitAck(black, "game:move", { x: 8, y: 7 })).ok, false, "same player cannot move twice");
-    assert.equal((await emitAck(white, "game:move", { x: 7, y: 7 })).ok, false, "occupied cell must be rejected");
+    assert.equal((await emitAck(white, "game:move", { x: 7, y: 8 })).ok, false, "occupied cell must be rejected");
+    assert.equal((await emitAck(black, "game:request", { action: "undo" })).ok, true, "undo request should be accepted");
+    assert.equal((await emitAck(white, "game:move", { x: 8, y: 7 })).ok, false, "moves are paused while an undo request is pending");
+    assert.equal((await emitAck(white, "game:respond", { accepted: false })).ok, true, "opponent can reject the undo request");
     await delay(50);
     const disconnectedUpdate = new Promise(resolve => white.once("room:update", resolve));
     black.disconnect();
