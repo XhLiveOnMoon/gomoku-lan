@@ -55,7 +55,7 @@ socket.on("room:closed", message => {
   localStorage.removeItem("gomokuRoomCode");
   localStorage.removeItem("gomokuReconnectToken");
   clearChatMessages();clearVoicePreview();room=null;me=null;
-  $("game").hidden=true;$("lobby").hidden=false;
+  $("game").hidden=true;$("lobby").hidden=false;$("proposalOverlay").hidden=true;
   notice(message?.reason || "房间已关闭");
 });
 socket.on("disconnect", () => {
