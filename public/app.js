@@ -82,7 +82,7 @@ function renderProposal(proposal) {
   }
   const label = proposalLabels[proposal.action] || "操作";
   const incoming = Boolean(me && proposal.from !== me.id && me.color !== "spectator");
-  $("proposal").textContent = incoming ? proposal.nickname + " 发起了" + label + "请求" : "已向对方发起" + label + "请求，等待回应…";
+  $("proposal").textContent = incoming ? proposal.nickname + " 发起了" + label + "请求" : me?.color === "spectator" ? proposal.nickname + " 发起了" + label + "请求" : "已向对方发起" + label + "请求，等待回应…";
   $("proposalOverlay").hidden = !incoming;
   $("respondYes").hidden = $("respondNo").hidden = !incoming;
   $("proposalTitle").textContent = "对方请求" + label;
