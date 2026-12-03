@@ -69,8 +69,31 @@ socket.on("disconnect", () => {
   $("recordStatus").textContent = "连接已断开，未发送的录音已丢弃。";
   $("proposal").textContent = "连接已断开，待处理的协商请求已失效。";
   $("respondYes").hidden = $("respondNo").hidden = true;
+  $("proposalOverlay").hidden = true;
 });
 function notice(text) { $("notice").textContent = text || ""; }
+const proposalLabels = { undo: "悔棋", draw: "和棋", rematch: "再来一局" };
+function renderProposal(proposal) {
+  if (!proposal) {
+    $("proposalOverlay").hidden = true;
+    $("respondYes").hidden = $("respondNo").hidden = true;
+    $("proposal").textContent = "";
+    return;
+  }
+  const label = proposalLabels[proposal.action] || "操作";
+  const incoming = Boolean(me && proposal.from !== me.id && me.color !== "spectator");
+  $("proposal").textContent = incoming ? proposal.nickname + " 发起了" + label + "请求" : "已向对方发起" + label + "请求，等待回应…";
+  $("proposalOverlay").hidden = !incoming;
+  $("respondYes").hidden = $("respondNo").hidden = !incoming;
+  $("proposalTitle").textContent = "对方请求" + label;
+  $("proposalSender").textContent = proposal.nickname + " 希望你确认这项操作";
+  $("proposalDescription").textContent = proposal.action === "undo"
+    ? "同意后只撤销棋盘上最近落下的一枚棋子，不会连续撤销多步。"
+    : proposal.action === "draw"
+      ? "同意后本局立即以和棋结束。"
+      : "同意后当前棋局将重置，双方重新开始。";
+  $("respondYes").textContent = proposal.action === "undo" ? "同意悔棋" : proposal.action === "draw" ? "同意和棋" : "同意再来一局";
+}
 function request(event, payload) {
   return new Promise(resolve => {
     if (!socket.connected) { resolve({ ok: false, error: "连接已断开，操作未发送" }); return; }
@@ -137,14 +160,7 @@ function showRoom(data, playerId) {
   $("sidePanel").hidden = data.mode === "ai";
 
   renderGame(data.game);
-  if (data.proposal) {
-    $("proposal").textContent = data.proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[data.proposal.action] || "操作") + "请求";
-    const canRespond = data.proposal.from !== me?.id;
-    $("respondYes").hidden = $("respondNo").hidden = !canRespond;
-  } else {
-    $("proposal").textContent = "";
-    $("respondYes").hidden = $("respondNo").hidden = true;
-  }
+  renderProposal(data.proposal);
   updateRoomControls();
 }
 function updateRoomControls() {
@@ -249,13 +265,17 @@ function renderGame(game) {
   updateRoomControls();
 }
 socket.on("room:update", data => { if(room?.code===data.code) showRoom(data); });
-socket.on("game:update", game => { if(room){room.game=game;renderGame(game);updateRoomControls();if(game.status==="finished" && room.mode !== "ai")loadHistory();} });
-socket.on("game:proposal", proposal => {
-  $("proposal").textContent = proposal.nickname + " 发起了" + ({undo:"悔棋",draw:"和棋",rematch:"再来一局"}[proposal.action] || "操作") + "请求";
-  const canRespond = proposal.from !== socket.id;
-  $("respondYes").hidden = !canRespond; $("respondNo").hidden = !canRespond;
+socket.on("game:update", game => {
+  if (!room) return;
+  room.game = game;
+  if (game.status === "finished") $("proposalOverlay").hidden = true;
+  renderGame(game);
+  updateRoomControls();
+  if (game.status === "finished" && room.mode !== "ai") loadHistory();
 });
+socket.on("game:proposal", proposal => renderProposal(proposal));
 socket.on("game:proposal-result", result => {
+  $("proposalOverlay").hidden = true;
   $("proposal").textContent = result.cancelled ? "发起请求的玩家已离开，请求取消。" : result.accepted ? "对方已同意请求" : "请求已被拒绝";
   $("respondYes").hidden = $("respondNo").hidden = true;
 });
