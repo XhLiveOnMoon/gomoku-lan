@@ -15,6 +15,19 @@ test("undo requires opponent approval and restores the turn", () => {
   const result=respondAction(r,"w",true);
   assert.equal(result.accepted,true); assert.equal(r.game.board[3][3],null); assert.equal(r.game.turn,"black");
 });
+test("undo approval removes exactly the latest move, not multiple moves", () => {
+  const r=room();
+  placeStone(r.game,3,3,"black");
+  placeStone(r.game,4,3,"white");
+  requestAction(r,"b","undo");
+  const result=respondAction(r,"w",true);
+  assert.equal(result.accepted,true);
+  assert.equal(r.game.moves.length,1);
+  assert.equal(r.game.board[3][3],"black");
+  assert.equal(r.game.board[3][4],null);
+  assert.equal(r.game.turn,"white");
+});
+
 test("draw and rematch require agreement", () => {
   const r=room(); requestAction(r,"b","draw");
   respondAction(r,"w",true);
