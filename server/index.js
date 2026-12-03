@@ -225,6 +225,7 @@ io.on("connection", socket => {
       const room = rooms.get(code); const player = room.players.get(socket.id);
       if (expireTurnIfDue(code, room)) throw new Error("当前回合已超时，对局结束");
       if (!player || player.color === "spectator") throw new Error("观战者不能落子");
+      if (room.proposal) throw new Error("当前有待处理的协商请求，请先处理后再落子");
       const result = placeStone(room.game, payload.x, payload.y, player.color);
       if (room.mode === "ai") updatePositionAnalysis(room.game);
       scheduleTurnTimeout(code, room.game);
